@@ -93,7 +93,7 @@ RETRY_POLICY = RetryPolicy()
 PERIOD_COLUMN = "period"
 
 # The package logger. As a library it only emits records; its NullHandler keeps
-# them silent until an application (or the CLI, see ``dst.__main__``) attaches
+# them silent until an application (or the CLI, see ``dst.cli``) attaches
 # a handler. The API is public and keyless, so there is nothing to redact.
 _log = package_logger("dst")
 

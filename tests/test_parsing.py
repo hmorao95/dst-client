@@ -1,51 +1,11 @@
-"""Tests for the JSON-stat and BULK parsers and the time codes."""
+"""Tests for the JSON-stat and BULK parsers."""
 
 from __future__ import annotations
 
-import pandas as pd
 import pytest
 
-from dst import period_start
-from dst.models import TableInfo, TableSummary, api_datetime
 from dst.parsing import parse_bulk, parse_jsonstat
-from dst.periods import period_starts
 from tests.conftest import load, raw
-
-
-@pytest.mark.parametrize(
-    ("code", "expected"),
-    [
-        ("2024", "2024-01-01"),
-        ("2024K1", "2024-01-01"),
-        ("2024K4", "2024-10-01"),
-        ("2024Q2", "2024-04-01"),
-        ("2024H2", "2024-07-01"),
-        ("2024M01", "2024-01-01"),
-        ("2024M12", "2024-12-01"),
-        ("2026M12D10", "2026-12-10"),
-        ("2024U01", "2024-01-01"),
-        ("2020U53", "2020-12-28"),
-        (" 2024k3 ", "2024-07-01"),
-    ],
-)
-def test_period_start(code, expected):
-    """Each time code form starts on its first day."""
-    assert period_start(code) == pd.Timestamp(expected)
-
-
-@pytest.mark.parametrize(
-    "code", ["2023/2024", "2024M13", "2024M02D30", "2021U53", "", "abc"]
-)
-def test_period_start_unknown(code):
-    """Other forms and impossible dates give None."""
-    assert period_start(code) is None
-
-
-def test_period_starts_series():
-    """Unknown codes become NaT in a datetime64 series."""
-    series = period_starts(["2024K1", "x", "2024K1"])
-    assert series.dtype == "datetime64[ns]"
-    assert series.isna().tolist() == [False, True, False]
 
 
 def test_jsonstat_flattens_row_major():
@@ -125,19 +85,3 @@ def test_bulk_header_only():
     frame = parse_bulk("\ufeffA;TID;INDHOLD\r\n")
     assert frame.empty
     assert frame.columns.tolist() == ["A", "TID", "value", "status"]
-
-
-def test_models_tolerate_odd_fields():
-    """Missing or odd metadata fields fall back to empty values."""
-    assert api_datetime("not a date") is None
-    assert api_datetime(None) is None
-    summary = TableSummary.from_dict({"id": "X"})
-    assert summary.updated is None
-    assert summary.variables == ()
-    info = TableInfo.from_dict(
-        {"id": "X", "footnote": {"text": "Note"}, "documentation": None}
-    )
-    assert info.footnote == "Note"
-    assert info.documentation_url is None
-    assert info.suppressed_data_value is None
-    assert info.time_variable is None

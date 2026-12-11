@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 import responses
 
-from dst.__main__ import _flatten, _selection, _utf8_pipes, _whole, cli, main
+from dst.cli import _flatten, _selection, _utf8_pipes, _whole, cli, main
 from tests.conftest import add_body, add_json, raw, sent
 
 
@@ -219,3 +219,10 @@ def test_utf8_pipes(tmp_path, monkeypatch):
         monkeypatch.setattr("sys.__stderr__", None)
         _utf8_pipes()
         assert piped.encoding == "utf-8"
+
+
+def test_module_entry_point_runs_cli():
+    """``python -m dst`` runs the same ``cli`` as the console script."""
+    import dst.__main__ as module_main
+
+    assert module_main.cli is cli
