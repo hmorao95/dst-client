@@ -37,7 +37,7 @@ Issues = "https://github.com/hmorao95/dst-client/issues"
 [project.scripts]
 # cli(), not main(): main returns the command's value, which sys.exit in the
 # console-script wrapper would echo to stderr and turn into exit status 1.
-dst = "dst.__main__:cli"
+dst = "dst.cli:cli"
 
 [project.optional-dependencies]
 # as_polars=True output; pyarrow (for the conversion) is already a runtime dependency.
@@ -213,7 +213,7 @@ ignore = [
 "src/dst/models.py" = [
     "any-type", # the models are built from decoded, untyped JSON
 ]
-"src/dst/__main__.py" = [
+"src/dst/cli.py" = [
     "any-type", # main() returns whatever the Fire-dispatched subcommand returns
 ]
 "examples/*" = [

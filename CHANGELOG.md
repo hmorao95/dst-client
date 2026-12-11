@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Code moved to the standard wrapper layout (`cli.py`, `client.py`,
+  `exceptions.py`, `models.py`, `parsing.py`, `periods.py`): the Fire CLI
+  (`DSTCLI`, `main`, `cli`) moved from `__main__.py` to `cli.py`; the console
+  script now targets `dst.cli:cli`. The parser tests are split into
+  `test_parsing.py`, `test_periods.py` and `test_models.py`. Public imports
+  from `dst` are unchanged.
+
 ## [0.1.0] - 2026-12-11
 
 ### Added

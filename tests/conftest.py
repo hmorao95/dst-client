@@ -22,7 +22,7 @@ import wrapkit.http
 from responses import matchers
 
 from dst import DSTClient
-from dst.__main__ import _CLI_HANDLER_FLAG
+from dst.cli import _CLI_HANDLER_FLAG
 
 if TYPE_CHECKING:
     from collections.abc import Iterator

@@ -58,6 +58,6 @@ Exceptions
 Command line
 ------------
 
-.. autofunction:: dst.__main__.main
+.. autofunction:: dst.cli.main
 
-.. autofunction:: dst.__main__.cli
+.. autofunction:: dst.cli.cli

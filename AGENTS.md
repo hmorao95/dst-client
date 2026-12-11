@@ -26,11 +26,14 @@ Layout:
   - `models.py`: frozen dataclasses `Subject`, `TableSummary`, `TableInfo`,
     `Variable`, `Value`.
   - `exceptions.py`: `DSTError` and its subclasses.
-  - `__main__.py`: the Fire CLI (`DSTCLI`; `main`, which returns the command's
-    value for callers and tests; `cli`, the console-script entry point, which
-    returns `None` so a successful command exits 0 and switches piped output to
-    UTF-8); also enables `python -m dst`.
-  - `__init__.py`: re-exports the public API; `py.typed` marks it typed.
+  - `cli.py`: the Fire CLI (`DSTCLI`; `main`, which returns the command's
+    value for callers and tests; `cli`, the console-script entry point
+    (`dst.cli:cli`), which returns `None` so a successful command exits 0 and
+    switches piped output to UTF-8).
+  - `__main__.py`: only runs `cli()`, for `python -m dst`.
+  - `__init__.py`: re-exports the public API and defines `__version__` (the
+    client imports it when a client is built, for the User-Agent); `py.typed`
+    marks the package typed.
 - `tests/`: network-mocked pytest suite; `tests/fixtures/` holds trimmed real
   answers recorded on 2026-12-11 (see its `NOTICE.md`). `tests/test_live.py`
   is the one live smoke test, deselected unless `-m live`.
@@ -245,7 +248,7 @@ POST).
 - A test that needs another answer edits a `load()`ed fixture in memory; to
   add a fixture, record a small real answer, trim it, drop staff contacts and
   note the change in `tests/fixtures/NOTICE.md`.
-- CLI tests drive `dst.__main__.main([...])` with an argv list.
+- CLI tests drive `dst.cli.main([...])` with an argv list.
 - The autouse fixtures patch wrapkit's sleeps, reset the shared throttle and
   point the home directory (and so the default cache) at a temporary folder.
 - Add tests for every new behavior; keep coverage healthy.
