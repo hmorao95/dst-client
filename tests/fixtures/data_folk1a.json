@@ -1,0 +1,99 @@
+{
+ "dataset": {
+  "dimension": {
+   "OMRÅDE": {
+    "label": "region",
+    "category": {
+     "index": {
+      "000": 0,
+      "101": 1
+     },
+     "label": {
+      "000": "All Denmark",
+      "101": "Copenhagen"
+     }
+    }
+   },
+   "KØN": {
+    "label": "sex",
+    "category": {
+     "index": {
+      "1": 0,
+      "2": 1
+     },
+     "label": {
+      "1": "Men",
+      "2": "Women"
+     }
+    }
+   },
+   "ContentsCode": {
+    "label": "Indhold",
+    "category": {
+     "index": {
+      "FOLK1A": 0
+     },
+     "label": {
+      "FOLK1A": "Population at the first day of the quarter"
+     },
+     "unit": {
+      "FOLK1A": {
+       "base": "Number",
+       "decimals": 0
+      }
+     }
+    }
+   },
+   "Tid": {
+    "label": "time",
+    "category": {
+     "index": {
+      "2024K1": 0
+     },
+     "label": {
+      "2024K1": "2024Q1"
+     }
+    }
+   },
+   "id": [
+    "OMRÅDE",
+    "KØN",
+    "ContentsCode",
+    "Tid"
+   ],
+   "size": [
+    2,
+    2,
+    1,
+    1
+   ],
+   "role": {
+    "geo": [
+     "OMRÅDE"
+    ],
+    "metric": [
+     "ContentsCode"
+    ],
+    "time": [
+     "Tid"
+    ]
+   }
+  },
+  "label": "Population at the first day of the quarter by region, sex, Indhold and time",
+  "source": "Statistics Denmark",
+  "updated": "2026-11-10T07:00:00Z",
+  "value": [
+   2963691,
+   2997558,
+   324666,
+   334684
+  ],
+  "extension": {
+   "px": {
+    "infofile": "https://www.dst.dk/documentationofstatistics/4a12721d-a8b0-4bde-82d7-1d1c6f319de3",
+    "tableid": "FOLK1A",
+    "decimals": 0
+   }
+  }
+ }
+}

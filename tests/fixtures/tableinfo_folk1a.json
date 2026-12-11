@@ -1,0 +1,136 @@
+{
+ "id": "FOLK1A",
+ "text": "Population at the first day of the quarter",
+ "description": "Population at the first day of the quarter by region, sex, age, marital status and time",
+ "unit": "Number",
+ "suppressedDataValue": "0",
+ "updated": "2026-11-10T08:00:00",
+ "active": true,
+ "contacts": [
+  {
+   "name": "(removed)",
+   "phone": "",
+   "mail": ""
+  }
+ ],
+ "documentation": {
+  "id": "4a12721d-a8b0-4bde-82d7-1d1c6f319de3",
+  "url": "https://www.dst.dk/documentationofstatistics/4a12721d-a8b0-4bde-82d7-1d1c6f319de3"
+ },
+ "footnote": null,
+ "variables": [
+  {
+   "id": "OMRÅDE",
+   "text": "region",
+   "elimination": true,
+   "time": false,
+   "map": "denmark_municipality_07",
+   "values": [
+    {
+     "id": "000",
+     "text": "All Denmark"
+    },
+    {
+     "id": "084",
+     "text": "Region Hovedstaden"
+    },
+    {
+     "id": "101",
+     "text": "Copenhagen"
+    }
+   ]
+  },
+  {
+   "id": "KØN",
+   "text": "sex",
+   "elimination": true,
+   "time": false,
+   "values": [
+    {
+     "id": "TOT",
+     "text": "Total"
+    },
+    {
+     "id": "1",
+     "text": "Men"
+    },
+    {
+     "id": "2",
+     "text": "Women"
+    }
+   ]
+  },
+  {
+   "id": "ALDER",
+   "text": "age",
+   "elimination": true,
+   "time": false,
+   "values": [
+    {
+     "id": "IALT",
+     "text": "Age, total"
+    },
+    {
+     "id": "0",
+     "text": "0 years"
+    },
+    {
+     "id": "1",
+     "text": "1 year"
+    }
+   ]
+  },
+  {
+   "id": "CIVILSTAND",
+   "text": "marital status",
+   "elimination": true,
+   "time": false,
+   "values": [
+    {
+     "id": "TOT",
+     "text": "Total"
+    },
+    {
+     "id": "U",
+     "text": "Never married"
+    },
+    {
+     "id": "G",
+     "text": "Married/separated"
+    },
+    {
+     "id": "E",
+     "text": "Widowed"
+    },
+    {
+     "id": "F",
+     "text": "Divorced"
+    }
+   ]
+  },
+  {
+   "id": "Tid",
+   "text": "time",
+   "elimination": false,
+   "time": true,
+   "values": [
+    {
+     "id": "2024K1",
+     "text": "2024Q1"
+    },
+    {
+     "id": "2024K2",
+     "text": "2024Q2"
+    },
+    {
+     "id": "2026K3",
+     "text": "2026Q3"
+    },
+    {
+     "id": "2026K4",
+     "text": "2026Q4"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,207 @@
+{
+ "id": "NAN1",
+ "text": "Demand and supply",
+ "description": "Demand and supply by transaction, price unit and time",
+ "unit": "-",
+ "suppressedDataValue": "0",
+ "updated": "2026-06-30T08:00:00",
+ "active": true,
+ "contacts": [
+  {
+   "name": "(removed)",
+   "phone": "",
+   "mail": ""
+  }
+ ],
+ "documentation": {
+  "id": "0cf24458-15d1-486d-ad2d-8f4d16dd37ad",
+  "url": "https://www.dst.dk/documentationofstatistics/0cf24458-15d1-486d-ad2d-8f4d16dd37ad"
+ },
+ "footnote": null,
+ "variables": [
+  {
+   "id": "TRANSAKT",
+   "text": "transaction",
+   "elimination": false,
+   "time": false,
+   "values": [
+    {
+     "id": "B1GQK",
+     "text": "B.1*g Gross domestic product"
+    },
+    {
+     "id": "P7K",
+     "text": "P.7 Imports of goods and services"
+    },
+    {
+     "id": "P71K",
+     "text": "P.71 Import of goods"
+    },
+    {
+     "id": "P72K",
+     "text": "P.72 Import of services"
+    },
+    {
+     "id": "TFSPR",
+     "text": "Supply"
+    },
+    {
+     "id": "P6D",
+     "text": "P.6 Exports of goods and services"
+    },
+    {
+     "id": "P61D",
+     "text": "P.61 Export of goods"
+    },
+    {
+     "id": "P62D",
+     "text": "P.62 Export of services"
+    },
+    {
+     "id": "P31S1MD",
+     "text": "P.31 Private consumption"
+    },
+    {
+     "id": "P31S14D",
+     "text": "P.31 Household consumption expenditure"
+    },
+    {
+     "id": "P311AD",
+     "text": "Purchase of vehicles"
+    },
+    {
+     "id": "P311B_3D",
+     "text": "Other goods"
+    },
+    {
+     "id": "P314A33S34D",
+     "text": "Services incl. tourism"
+    },
+    {
+     "id": "P314D",
+     "text": "Services"
+    },
+    {
+     "id": "P33D",
+     "text": "Final consumption expenditure of resident households in the rest of the world"
+    },
+    {
+     "id": "P34D",
+     "text": "Final consumption expenditure of non-resident households on the economic territory"
+    },
+    {
+     "id": "P31S15D",
+     "text": "P.31 Non-profit institutions serving households (NPISH) consumption expenditure"
+    },
+    {
+     "id": "P3S13D",
+     "text": "P.3 Government consumption expenditure"
+    },
+    {
+     "id": "P5GD",
+     "text": "P.5g Gross capital formation"
+    },
+    {
+     "id": "P51GD",
+     "text": "P.51g Gross fixed capital formation"
+    },
+    {
+     "id": "P51GD_N111",
+     "text": "N.111 Dwellings"
+    },
+    {
+     "id": "P51GD_N112",
+     "text": "N.112 Other buildings and structures"
+    },
+    {
+     "id": "P51GD_N11N",
+     "text": "N.113-N.115 Machinery, transport equipment etc."
+    },
+    {
+     "id": "P51GD_N117",
+     "text": "N.117 Intellectual property products"
+    },
+    {
+     "id": "P52_53D",
+     "text": "P.52+P.53 Changes in inventories etc."
+    },
+    {
+     "id": "P52D",
+     "text": "P.52 Changes in inventories"
+    },
+    {
+     "id": "P53D",
+     "text": "P.53 Acquisitions less disposals of valuables"
+    },
+    {
+     "id": "TFUPRXP6",
+     "text": "Final domestic demand"
+    },
+    {
+     "id": "TFUPR",
+     "text": "Final demand"
+    },
+    {
+     "id": "EMPH_DC",
+     "text": "Total actual hours worked (million hours)"
+    },
+    {
+     "id": "EMPM_DC",
+     "text": "Total employment (1,000 persons)"
+    }
+   ]
+  },
+  {
+   "id": "PRISENHED",
+   "text": "price unit",
+   "elimination": false,
+   "time": false,
+   "values": [
+    {
+     "id": "V_M",
+     "text": "Current prices, (bill. DKK.)"
+    },
+    {
+     "id": "LAN_M",
+     "text": "2020-prices, chained values, (bill. DKK.)"
+    },
+    {
+     "id": "L_V",
+     "text": "Period-to-period real growth (per cent) "
+    },
+    {
+     "id": "V_C",
+     "text": "Pr. capita. Current prices, (1000 DKK.)"
+    },
+    {
+     "id": "L_VB",
+     "text": "Contribution to GDP growth, (percentage point)"
+    },
+    {
+     "id": "LAN_C",
+     "text": "Pr. capita, 2020-prices, chained values, (1000 DKK.)"
+    }
+   ]
+  },
+  {
+   "id": "Tid",
+   "text": "time",
+   "elimination": false,
+   "time": true,
+   "values": [
+    {
+     "id": "1966",
+     "text": "1966"
+    },
+    {
+     "id": "2024",
+     "text": "2024"
+    },
+    {
+     "id": "2025",
+     "text": "2025"
+    }
+   ]
+  }
+ ]
+}

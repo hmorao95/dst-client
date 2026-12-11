@@ -1,0 +1,61 @@
+[
+ {
+  "id": "DNVALD",
+  "text": "Daily exchange rates",
+  "unit": "-",
+  "updated": "2026-12-11T08:00:00",
+  "firstPeriod": "1977M01D03",
+  "latestPeriod": "2026M12D10",
+  "active": true,
+  "variables": [
+   "currency",
+   "type",
+   "time"
+  ]
+ },
+ {
+  "id": "DNINDEX",
+  "text": "Compounded index",
+  "unit": "Index",
+  "updated": "2026-12-11T08:00:00",
+  "firstPeriod": "2022M04D01",
+  "latestPeriod": "2026M12D10",
+  "active": true,
+  "variables": [
+   "item",
+   "methodology",
+   "time"
+  ]
+ },
+ {
+  "id": "DNRENTD",
+  "text": "Interest rates",
+  "unit": "-",
+  "updated": "2026-12-11T08:00:00",
+  "firstPeriod": "1983M05D10",
+  "latestPeriod": "2026M12D10",
+  "active": true,
+  "variables": [
+   "item",
+   "country",
+   "methodology",
+   "time"
+  ]
+ },
+ {
+  "id": "TURIST",
+  "text": "Overnight stay",
+  "unit": "Number",
+  "updated": "2026-12-11T08:00:00",
+  "firstPeriod": "1992",
+  "latestPeriod": "2026",
+  "active": true,
+  "variables": [
+   "type of overnight accommodations",
+   "region",
+   "nationality of the guest",
+   "period",
+   "time"
+  ]
+ }
+]

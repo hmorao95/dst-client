@@ -1,0 +1,183 @@
+[
+ {
+  "id": "2",
+  "description": "Labour and income",
+  "active": true,
+  "hasSubjects": true,
+  "subjects": [
+   {
+    "id": "3429",
+    "description": "Labour market status of the population",
+    "active": true,
+    "hasSubjects": true,
+    "subjects": [
+     {
+      "id": "20318",
+      "description": "Labour Force Survey (LFS)",
+      "active": true,
+      "hasSubjects": false,
+      "subjects": [],
+      "tables": [
+       {
+        "id": "AKU100K",
+        "text": "Seasonally adjusted labour force status",
+        "unit": "1,000 people",
+        "updated": "2026-11-25T08:00:00",
+        "firstPeriod": "2008Q1",
+        "latestPeriod": "2026Q3",
+        "active": true,
+        "variables": [
+         "employment status",
+         "time"
+        ]
+       },
+       {
+        "id": "AKU101K",
+        "text": "Seasonally adjusted labour force status in percentage",
+        "unit": "Per cent",
+        "updated": "2026-11-25T08:00:00",
+        "firstPeriod": "2008Q1",
+        "latestPeriod": "2026Q3",
+        "active": true,
+        "variables": [
+         "employment status",
+         "time"
+        ]
+       }
+      ]
+     },
+     {
+      "id": "20319",
+      "description": "Labour market status (RAS)",
+      "active": true,
+      "hasSubjects": false,
+      "subjects": [],
+      "tables": [
+       {
+        "id": "RAS200",
+        "text": "Activity and employment rates (end November)",
+        "unit": "Per cent",
+        "updated": "2026-11-26T08:00:00",
+        "firstPeriod": "2008",
+        "latestPeriod": "2025",
+        "active": true,
+        "variables": [
+         "region",
+         "ancestry",
+         "age",
+         "sex",
+         "frequency",
+         "time"
+        ]
+       },
+       {
+        "id": "RAS201",
+        "text": "Population (end November)",
+        "unit": "Number",
+        "updated": "2026-11-26T08:00:00",
+        "firstPeriod": "2008",
+        "latestPeriod": "2025",
+        "active": true,
+        "variables": [
+         "region",
+         "socioeconomic status",
+         "ancestry",
+         "age",
+         "sex",
+         "time"
+        ]
+       }
+      ]
+     }
+    ],
+    "tables": []
+   },
+   {
+    "id": "3430",
+    "description": "Employment and unemployment",
+    "active": true,
+    "hasSubjects": true,
+    "subjects": [
+     {
+      "id": "20310",
+      "description": "Employed persons (RAS)",
+      "active": true,
+      "hasSubjects": false,
+      "subjects": [],
+      "tables": [
+       {
+        "id": "RAS300",
+        "text": "Employed (end November)",
+        "unit": "Number",
+        "updated": "2025-11-18T08:00:00",
+        "firstPeriod": "2008",
+        "latestPeriod": "2024",
+        "active": false,
+        "variables": [
+         "industry (DB07)",
+         "socioeconomic status",
+         "age",
+         "sex",
+         "time"
+        ]
+       },
+       {
+        "id": "RAS500",
+        "text": "Employed (end November)",
+        "unit": "Number",
+        "updated": "2026-11-26T08:00:00",
+        "firstPeriod": "2018",
+        "latestPeriod": "2025",
+        "active": true,
+        "variables": [
+         "industry (DB25 131-grouping)",
+         "socioeconomic status",
+         "age",
+         "sex",
+         "time"
+        ]
+       }
+      ]
+     },
+     {
+      "id": "20312",
+      "description": "Employees",
+      "active": true,
+      "hasSubjects": false,
+      "subjects": [],
+      "tables": [
+       {
+        "id": "LBESK103",
+        "text": "Employees (seasonally adjusted)",
+        "unit": "Number",
+        "updated": "2026-11-23T08:00:00",
+        "firstPeriod": "2018M01",
+        "latestPeriod": "2026M09",
+        "active": true,
+        "variables": [
+         "industry (DB25 10- and 20-grouping)",
+         "time"
+        ]
+       },
+       {
+        "id": "LBESK03",
+        "text": "Employees",
+        "unit": "Number",
+        "updated": "2026-04-13T08:00:00",
+        "firstPeriod": "2008M01",
+        "latestPeriod": "2026M01",
+        "active": true,
+        "variables": [
+         "industry (DB07 10- and 19-grouping)",
+         "time"
+        ]
+       }
+      ]
+     }
+    ],
+    "tables": []
+   }
+  ],
+  "tables": []
+ }
+]

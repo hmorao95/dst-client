@@ -1,0 +1,94 @@
+{
+ "dataset": {
+  "dimension": {
+   "VALUTA": {
+    "label": "currency",
+    "category": {
+     "index": {
+      "USD": 0
+     },
+     "label": {
+      "USD": "US Dollars  (Jan. 1977-)"
+     }
+    }
+   },
+   "KURTYP": {
+    "label": "type",
+    "category": {
+     "index": {
+      "KBH": 0
+     },
+     "label": {
+      "KBH": "Exchange rates (DKK per 100 units of foreign currency)"
+     }
+    }
+   },
+   "ContentsCode": {
+    "label": "Indhold",
+    "category": {
+     "index": {
+      "DNVALD": 0
+     },
+     "label": {
+      "DNVALD": "Daily exchange rates"
+     },
+     "unit": {
+      "DNVALD": {
+       "base": "-",
+       "decimals": 4
+      }
+     }
+    }
+   },
+   "Tid": {
+    "label": "time",
+    "category": {
+     "index": {
+      "2026M12D08": 0,
+      "2026M12D09": 1,
+      "2026M12D10": 2
+     },
+     "label": {
+      "2026M12D08": "2026M12D08",
+      "2026M12D09": "2026M12D09",
+      "2026M12D10": "2026M12D10"
+     }
+    }
+   },
+   "id": [
+    "VALUTA",
+    "KURTYP",
+    "ContentsCode",
+    "Tid"
+   ],
+   "size": [
+    1,
+    1,
+    1,
+    3
+   ],
+   "role": {
+    "metric": [
+     "ContentsCode"
+    ],
+    "time": [
+     "Tid"
+    ]
+   }
+  },
+  "label": "Daily exchange rates by currency, type, Indhold and time",
+  "source": "Danmarks Nationalbank",
+  "updated": "2026-12-11T07:00:00Z",
+  "value": [
+   689.09,
+   686.97,
+   688.53
+  ],
+  "extension": {
+   "px": {
+    "tableid": "DNVALD",
+    "decimals": 4
+   }
+  }
+ }
+}

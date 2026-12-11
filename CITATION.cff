@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "dst-client: A typed Python wrapper for the Statistics Denmark StatBank API"
+abstract: >-
+  A typed Python wrapper for the Statistics Denmark (Danmarks Statistik)
+  StatBank API that browses subjects and tables, reads table metadata and
+  fetches data as tidy pandas DataFrames, with streamed BULK downloads for
+  large pulls.
+type: software
+authors:
+  - family-names: "Morão"
+    given-names: "Hugo"
+    email: "132693995+hmorao95@users.noreply.github.com"
+version: "0.1.0"
+date-released: "2026-12-11"
+license: MIT
+repository-code: "https://github.com/hmorao95/dst-client"
+url: "https://github.com/hmorao95/dst-client"
+keywords:
+  - statistics
+  - denmark
+  - danmarks statistik
+  - statbank
+  - official statistics

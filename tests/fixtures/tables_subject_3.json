@@ -1,0 +1,45 @@
+[
+ {
+  "id": "NAN1",
+  "text": "Demand and supply",
+  "unit": "-",
+  "updated": "2026-06-30T08:00:00",
+  "firstPeriod": "1966",
+  "latestPeriod": "2025",
+  "active": true,
+  "variables": [
+   "transaction",
+   "price unit",
+   "time"
+  ]
+ },
+ {
+  "id": "VNAN1",
+  "text": "Versionstable NAN1 - Demand and supply ",
+  "unit": "-",
+  "updated": "2026-06-30T08:00:00",
+  "firstPeriod": "1966",
+  "latestPeriod": "2025",
+  "active": true,
+  "variables": [
+   "version",
+   "transaction",
+   "price unit",
+   "time"
+  ]
+ },
+ {
+  "id": "NAN2",
+  "text": "Real gross national disposable income etc.",
+  "unit": "m DKK",
+  "updated": "2026-06-30T08:00:00",
+  "firstPeriod": "1966",
+  "latestPeriod": "2025",
+  "active": true,
+  "variables": [
+   "transaction",
+   "price unit",
+   "time"
+  ]
+ }
+]

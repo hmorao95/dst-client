@@ -1,0 +1,4 @@
+{
+ "errorTypeCode": "REQUEST-LIMIT",
+ "message": "The request of up to 91,211,400 cells is over the limit of max. 1,000,000 cells for this file format. Use BULK or other streaming format instead."
+}

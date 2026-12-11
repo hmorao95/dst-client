@@ -1,0 +1,87 @@
+{
+ "dataset": {
+  "dimension": {
+   "ENHED": {
+    "label": "unit",
+    "category": {
+     "index": {
+      "100": 0,
+      "200": 1,
+      "300": 2
+     },
+     "label": {
+      "100": "Index",
+      "200": "Percentage change compared to previous month (per cent)",
+      "300": "Percentage change compared to same month the year before (per cent)"
+     }
+    }
+   },
+   "ContentsCode": {
+    "label": "Indhold",
+    "category": {
+     "index": {
+      "PRIS111": 0
+     },
+     "label": {
+      "PRIS111": "Consumer price index"
+     },
+     "unit": {
+      "PRIS111": {
+       "base": "-",
+       "decimals": 1
+      }
+     }
+    }
+   },
+   "Tid": {
+    "label": "time",
+    "category": {
+     "index": {
+      "2024M01": 0,
+      "2024M02": 1
+     },
+     "label": {
+      "2024M01": "2024M01",
+      "2024M02": "2024M02"
+     }
+    }
+   },
+   "id": [
+    "ENHED",
+    "ContentsCode",
+    "Tid"
+   ],
+   "size": [
+    3,
+    1,
+    2
+   ],
+   "role": {
+    "metric": [
+     "ContentsCode"
+    ],
+    "time": [
+     "Tid"
+    ]
+   }
+  },
+  "label": "Consumer price index by unit, Indhold and time",
+  "source": "Statistics Denmark",
+  "updated": "2026-01-12T07:00:00Z",
+  "value": [
+   117.8,
+   118.4,
+   0.9,
+   0.5,
+   1.2,
+   0.8
+  ],
+  "extension": {
+   "px": {
+    "infofile": "https://www.dst.dk/documentationofstatistics/915908cd-1d27-45e5-91ca-1cbd5b73f1a0",
+    "tableid": "PRIS111",
+    "decimals": 1
+   }
+  }
+ }
+}

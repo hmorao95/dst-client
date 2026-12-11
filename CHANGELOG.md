@@ -1,0 +1,48 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-11
+
+### Added
+
+- `DSTClient`, a typed wrapper over the Statistics Denmark StatBank API
+  (`https://api.statbank.dk/v1`), in English or Danish (`lang="en"` or
+  `"da"`), usable as a context manager. Every request is a POST with a UTF-8
+  JSON body, as the API documentation recommends.
+- `subjects()` and `subjects_frame()`: the subject tree, optionally recursive
+  and with each leaf's tables.
+- `tables()` and `table_list()`: the table list, by subject, recently updated
+  (`past_days`) or searched by words in the code or title (`search`).
+- `tableinfo()`, `variables()` and `values()`: a table's metadata, its
+  variables (with whether each can be eliminated) and their values. Staff
+  contact details in the answer are not kept.
+- `data()`: any selection, including `*`, wildcards (`*K1`), ranges
+  (`>=2020K1<=2024K4`), nth rules on time (`(-n+3)`) and sums, as a tidy
+  frame with codes, labels, the time code, its start date (years, quarters
+  `2024K1`, half-years, months `2024M01`, weeks `2024U05` and days
+  `2024M01D15`), value, unit and the API's status symbol (`..`); `wide=True`,
+  `labels=False` and `as_polars=True`. JSON-stat by default (limited to
+  1,000,000 cells); `bulk=True` uses the streamed BULK format, with no limit.
+- `data_raw()` (any text format, unparsed) and `download()` (any format,
+  BULK by default, streamed straight to a file).
+- `to_csv()`, `to_excel()` and `to_parquet()`, written through
+  `wrapkit.io.write_frame`.
+- `DSTError`, `DSTHTTPError`, `NotFoundError`, `CellLimitError` and
+  `BlockedError` (an HTML page instead of data, such as a bot challenge).
+- Optional on-disk cache (off by default; six hours), retries with backoff,
+  and a one-request-per-second throttle (`RATE_LIMIT`; no published limit).
+- The `dst` command line (python-fire): `subjects`, `tables`, `info`,
+  `variables`, `values`, `data` (one `CODE=values` argument per variable) and
+  `download`, with `--out`, `--lang`, `--log-level`, `--log-file`,
+  `--requests-per-second`, `--cache-dir` and `--no-cache`.
+- Network-free test suite on trimmed real answers, one opt-in live smoke test,
+  Sphinx docs, CI, docs and release-triggered publish workflows.
+
+[Unreleased]: https://github.com/hmorao95/dst-client/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/hmorao95/dst-client/releases/tag/v0.1.0

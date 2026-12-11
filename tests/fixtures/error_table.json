@@ -1,0 +1,4 @@
+{
+ "errorTypeCode": "EXTRACT-NOTFOUND",
+ "message": "Table does not exist: NOPE99"
+}

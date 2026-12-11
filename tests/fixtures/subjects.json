@@ -1,0 +1,72 @@
+[
+ {
+  "id": "1",
+  "description": "People",
+  "active": true,
+  "hasSubjects": true,
+  "subjects": []
+ },
+ {
+  "id": "2",
+  "description": "Labour and income",
+  "active": true,
+  "hasSubjects": true,
+  "subjects": []
+ },
+ {
+  "id": "3",
+  "description": "Economy",
+  "active": true,
+  "hasSubjects": true,
+  "subjects": []
+ },
+ {
+  "id": "4",
+  "description": "Social conditions",
+  "active": true,
+  "hasSubjects": true,
+  "subjects": []
+ },
+ {
+  "id": "5",
+  "description": "Education and research",
+  "active": true,
+  "hasSubjects": true,
+  "subjects": []
+ },
+ {
+  "id": "6",
+  "description": "Business",
+  "active": true,
+  "hasSubjects": true,
+  "subjects": []
+ },
+ {
+  "id": "7",
+  "description": "Transport",
+  "active": true,
+  "hasSubjects": true,
+  "subjects": []
+ },
+ {
+  "id": "8",
+  "description": "Culture and leisure",
+  "active": true,
+  "hasSubjects": true,
+  "subjects": []
+ },
+ {
+  "id": "9",
+  "description": "Environment and energy",
+  "active": true,
+  "hasSubjects": true,
+  "subjects": []
+ },
+ {
+  "id": "19",
+  "description": "About Statistics Denmark",
+  "active": true,
+  "hasSubjects": true,
+  "subjects": []
+ }
+]
