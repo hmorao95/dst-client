@@ -15,6 +15,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   script now targets `dst.cli:cli`. The parser tests are split into
   `test_parsing.py`, `test_periods.py` and `test_models.py`. Public imports
   from `dst` are unchanged.
+- Pre-commit hooks are pinned to commit SHAs (ruff and codespell at the
+  versions in `uv.lock`) and now also run validate-pyproject, uv-lock, zizmor,
+  actionlint and check-github-workflows.
+- `.gitattributes` stores text files with LF endings (the recorded CSV
+  fixtures keep their CRLF bytes); an `.editorconfig` and a pull request
+  template were added.
+
+### Security
+
+- The workflows no longer keep the GitHub token in the checkout
+  (`persist-credentials: false`), and Dependabot waits seven days after a
+  release before proposing it (`cooldown`).
 
 ## [0.1.0] - 2026-12-11
 
