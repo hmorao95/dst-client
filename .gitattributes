@@ -1,2 +1,5 @@
+# Text files are stored with LF line endings.
+* text=auto eol=lf
+
 # The recorded CSV and BULK answers keep their bytes (CRLF, BOM) as served.
 tests/fixtures/*.csv -text
