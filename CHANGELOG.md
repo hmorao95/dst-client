@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The documentation is published to GitHub Pages, at
+  <https://hmorao95.github.io/dst-client/>: the Docs workflow deploys the site
+  on pushes to `main` instead of keeping it as a run artifact.
 - Code moved to the standard wrapper layout (`cli.py`, `client.py`,
   `exceptions.py`, `models.py`, `parsing.py`, `periods.py`): the Fire CLI
   (`DSTCLI`, `main`, `cli`) moved from `__main__.py` to `cli.py`; the console
