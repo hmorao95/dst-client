@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import base64
 import json
 
 import pandas as pd
 import pytest
-import requests
 import responses
 from wrapkit.http import RateLimitError
+from wrapkit.testing import FakeResponse, FakeSession
 
 from dst import (
     BlockedError,
@@ -46,12 +47,41 @@ def test_faster_than_the_limit_is_refused():
 
 def test_caller_session_is_not_closed():
     """A session passed in stays open after the client closes."""
-    session = requests.Session()
-    closed = []
-    session.close = lambda: closed.append(True)
+    session = FakeSession()
     with DSTClient(session=session):
         pass
-    assert closed == []
+    assert not session.closed
+
+
+def test_own_session_is_closed():
+    """A session the client created is closed with it."""
+    with DSTClient() as client:
+        session = client.session
+        closed = []
+        session.close = lambda: closed.append(True)
+    assert closed == [True]
+
+
+def test_repr():
+    """The repr names the language and the timeout."""
+    assert repr(DSTClient(lang="da", timeout=5)) == "DSTClient(lang='da', timeout=5)"
+
+
+def test_post_headers_replace_a_session_user_agent():
+    """Every POST sends the client's User-Agent and a UTF-8 JSON body."""
+    session = FakeSession(FakeResponse(json=load("subjects")))
+    session.headers["User-Agent"] = "someone-else/1.0"
+    client = DSTClient(session=session, base_url=f"{BASE}/")
+    client.subjects()
+
+    ((method, url, kwargs),) = session.calls
+    assert (method, url) == ("POST", f"{BASE}/subjects")
+    assert kwargs["headers"]["Content-Type"] == "application/json; charset=utf-8"
+    assert "dst-client/" in kwargs["headers"]["User-Agent"]
+    assert kwargs["timeout"] == pytest.approx(120.0)
+    assert isinstance(kwargs["data"], bytes)
+    assert "json" not in kwargs
+    assert client.base_url == BASE
 
 
 def test_cell_limit_constant():
@@ -671,6 +701,25 @@ def test_retries_then_succeeds(client, sleeps):
 
 
 @responses.activate
+def test_retry_is_logged_as_a_post(client, caplog):
+    """The retry warning names the POST and the function."""
+    add_body("subjects", b"busy", content_type="text/plain", status=503)
+    add_json("subjects", "subjects")
+    with caplog.at_level("WARNING", logger="dst"):
+        client.subjects()
+    assert "Retrying POST subjects in 1.0s (attempt 2/" in caplog.text
+
+
+@responses.activate
+def test_download_error(client, tmp_path):
+    """A refused download raises before a file is written."""
+    add_json("data", "error_table", status=400)
+    with pytest.raises(NotFoundError, match="Table does not exist"):
+        client.download(tmp_path / "x.csv", "NOPE99", NAN1)
+    assert not (tmp_path / "x.csv").exists()
+
+
+@responses.activate
 def test_requests_are_throttled(client, sleeps):
     """Back-to-back requests wait about a second apart."""
     add_json("subjects", "subjects")
@@ -707,4 +756,17 @@ def test_cache_opt_in(tmp_path):
     assert len(responses.calls) == 2
     stored = list(tmp_path.rglob("*.json"))
     assert stored
-    assert json.loads(stored[0].read_text("utf-8")).startswith("[")
+    entry = json.loads(stored[0].read_text("utf-8"))
+    assert base64.b64decode(entry["content"]).decode("utf-8").startswith("[")
+
+
+@responses.activate
+def test_download_is_never_cached(tmp_path):
+    """``download`` asks the API each time, even with a cache."""
+    add_body("data", raw("bulk_nan1.csv"))
+    add_body("data", raw("bulk_nan1.csv"))
+    client = DSTClient(cache_dir=tmp_path / "cache")
+    client.download(tmp_path / "a.csv", "NAN1", NAN1)
+    client.download(tmp_path / "b.csv", "NAN1", NAN1)
+    assert len(responses.calls) == 2
+    assert not list((tmp_path / "cache").rglob("*.json"))

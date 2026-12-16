@@ -6,7 +6,7 @@ import logging
 
 import responses
 
-from tests.conftest import add_json
+from tests.conftest import BASE, add_json
 
 
 def test_library_is_silent_by_default():
@@ -38,4 +38,4 @@ def test_cache_hits_are_logged(tmp_path, caplog):
     with caplog.at_level(logging.DEBUG, logger="dst"):
         client.subjects()
         client.subjects()
-    assert "Cache hit: en/subjects" in caplog.text
+    assert f"Cache hit: {BASE}/subjects" in caplog.text

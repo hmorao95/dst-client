@@ -19,8 +19,8 @@ export, an optional on-disk cache and a python-fire CLI.
 Layout:
 
 - `src/dst/`: the package.
-  - `client.py`: `DSTClient`, the HTTP and data layer, plus the selection,
-    tidy and wide helpers.
+  - `client.py`: `DSTClient`, the HTTP and data layer (a subclass of
+    wrapkit's `BaseClient`), plus the selection, tidy and wide helpers.
   - `parsing.py`: the JSON-stat and BULK parsers (no requests).
   - `periods.py`: StatBank time codes to dates (`period_start`).
   - `models.py`: frozen dataclasses `Subject`, `TableSummary`, `TableInfo`,
@@ -31,9 +31,9 @@ Layout:
     (`dst.cli:cli`), which returns `None` so a successful command exits 0 and
     switches piped output to UTF-8).
   - `__main__.py`: only runs `cli()`, for `python -m dst`.
-  - `__init__.py`: re-exports the public API and defines `__version__` (the
-    client imports it when a client is built, for the User-Agent); `py.typed`
-    marks the package typed.
+  - `__init__.py`: re-exports the public API and defines `__version__`;
+    `py.typed` marks the package typed. The User-Agent reads the installed
+    distribution's version (wrapkit's `BaseClient`).
 - `tests/`: network-mocked pytest suite; `tests/fixtures/` holds trimmed real
   answers recorded on 2026-12-11 (see its `NOTICE.md`). `tests/test_live.py`
   is the one live smoke test, deselected unless `-m live`.
@@ -41,19 +41,22 @@ Layout:
 - `examples/`: runnable examples (they call the live API).
 
 Shared plumbing comes from [`wrapkit`](https://github.com/hmorao95/wrapkit),
-from PyPI (`wrapkit>=0.6,<0.7` in `pyproject.toml`): the package logger and
-CLI logging, the CLI runner (`wrapkit.cli.run`), `resolve_out` and
-`set_parse_fns`, the disk cache, retries and the throttle, the User-Agent, the
+from PyPI (`wrapkit>=0.7,<0.8` in `pyproject.toml`): the client base class
+(`wrapkit.client.BaseClient`: the session, `close` and `with`, the
+User-Agent, the base URL, the timeout, the throttle, the retries and the cache
+settings), the package logger and CLI logging, the CLI runner
+(`wrapkit.cli.run`), `resolve_out` and `set_parse_fns`, the disk cache, the
 tidy shape's column order/dtypes/sort, polars conversion and every frame write
 (`wrapkit.io.write_frame`). Fix shared bugs there, release it to PyPI, then
 raise the bound here. These stay here: request building, the selection syntax,
 the JSON-stat and BULK parsing, the time-code dates and `download()`'s raw
 stream.
 
-`wrapkit.http.get_with_retries` only sends GET. The client hands it
-`_PostSession`, an adapter whose `get` calls `session.post`, so POST requests
-still go through wrapkit's throttle, retries and logging. A `method=` option
-in wrapkit would remove the adapter.
+`DSTClient` declares its settings as `BaseClient` class attributes
+(`force_user_agent` keeps its User-Agent over a caller's session) and
+overrides three of its documented hooks: `_check` (the error mapping and the
+HTML check below), `_announce` (the DEBUG request line, with the JSON body)
+and `_repr_fields` (`repr` shows the language and the timeout).
 
 ## Setup
 
@@ -130,14 +133,17 @@ Danish words from the API that codespell mistakes for typos go in
   `DSTHTTPError` (with `error_code`); an HTML page is `BlockedError`; a
   malformed success answer or a bad argument is a `ValueError`.
 - **HTTP**: every request goes through the single `DSTClient._post` choke
-  point (wrapkit's `get_with_retries` via `_PostSession`, the shared
-  `Throttle` at `RATE_LIMIT`, one request per second, error mapping, the HTML
-  check). `_text` and `_json` add the cache. The body is UTF-8 JSON with
-  `ensure_ascii=False`; `lang` is added to every body.
+  point (`BaseClient._send`: the shared `Throttle` at `RATE_LIMIT`, one
+  request per second, the retries, the cache, `_check`'s error mapping and
+  HTML check; `stream=True` for `download()`). The body is UTF-8 JSON with
+  `ensure_ascii=False`, sent as `data=` bytes with
+  `Content-Type: application/json; charset=utf-8` (not `json=`, which would
+  escape the Danish letters); `lang` is added to every body.
 - **Cache**: off by default (`cache_dir=None`, the owner's choice). A caller
   opts in with a folder or wrapkit's `DEFAULT_CACHE_DIR` (`~/.cache/dst`);
-  six-hour TTL, answers stored as text, keyed by language, function and body.
-  `download()` never caches. Keep the default off.
+  six-hour TTL. `_post` asks `_send` to cache every answer but a streamed
+  one: wrapkit stores the answer, keyed by the URL and the body (`lang`
+  included). `download()` never caches. Keep the default off.
 - **Bot challenges**: never add code that tries to get past one; detect it
   (`_refuse_html`) and raise.
 - **Secrets**: none are needed today. If credentials are ever required, read
@@ -287,8 +293,12 @@ POST).
   add a fixture, record a small real answer, trim it, drop staff contacts and
   note the change in `tests/fixtures/NOTICE.md`.
 - CLI tests drive `dst.cli.main([...])` with an argv list.
-- The autouse fixtures patch wrapkit's sleeps, reset the shared throttle and
-  point the home directory (and so the default cache) at a temporary folder.
+- `tests/conftest.py` loads `wrapkit.testing` (`pytest_plugins`). Its autouse
+  fixtures record wrapkit's sleeps instead of sleeping (`sleeps`, from
+  `wrapkit_sleeps`), reset the shared throttle (`wrapkit_fresh_throttles`),
+  point the home directory (and so the default cache) at a temporary folder
+  (`isolated_home`) and undo the CLI's logging setup. `wrapkit.testing`'s
+  `FakeSession` records what a request sends.
 - Add tests for every new behavior; keep coverage healthy.
 
 ## Dependencies
