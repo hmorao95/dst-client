@@ -8,6 +8,8 @@ Client
    :members:
    :undoc-members:
    :show-inheritance:
+   :exclude-members: distribution, project_url, default_base_url, default_timeout,
+      rate_limit, retry_policy, logger, error_class, default_cache_ttl
 
 .. autodata:: dst.CELL_LIMIT
 

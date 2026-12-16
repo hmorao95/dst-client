@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `DSTClient` is now built on wrapkit's `BaseClient` (`wrapkit.client`), which
+  supplies the session handling, the User-Agent, the throttle, the retries and
+  the cache; the hand-written POST adapter is gone. This needs wrapkit 0.7
+  (`wrapkit>=0.7,<0.8`). Requests, answers, errors and the constructor are
+  unchanged. Small differences:
+  - a retried request is logged as `Retrying POST ...` (it said `GET`);
+  - a connection error is re-raised as the same `requests` exception type,
+    without the original chained to it;
+  - `repr(client)` reads `DSTClient(lang='en', timeout=120.0)`, and a client
+    has a `session` property;
+  - the cache stores answers in wrapkit's format under new file names, so
+    entries written by 0.1.0 are not read (the answer is fetched again); a
+    cache hit is logged with the URL (`Cache hit: https://api.statbank.dk/v1/subjects`)
+    after the request's `POST` line.
 - Require wrapkit 0.6 (`wrapkit>=0.6,<0.7`), whose `write_frame`
   refuses Excel output to a `.xls` name instead of writing an `.xlsx`
   workbook under it.

@@ -12,28 +12,32 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal, cast, overload
-from urllib.parse import urlsplit
+from typing import TYPE_CHECKING, Any, Literal, overload, override
 
 import pandas as pd
-import requests
-from wrapkit.cache import DiskCache, resolve_cache_dir
+from wrapkit.client import BaseClient
 from wrapkit.frames import as_polars as _to_polars
 from wrapkit.frames import empty_tidy, tidy_frame
-from wrapkit.http import RateLimit, RetryPolicy, Throttle, get_with_retries, user_agent
+from wrapkit.http import RateLimit, RetryPolicy
 from wrapkit.io import write_frame
 from wrapkit.log import package_logger
 
-from dst.exceptions import BlockedError, CellLimitError, DSTHTTPError, NotFoundError
+from dst.exceptions import (
+    BlockedError,
+    CellLimitError,
+    DSTError,
+    DSTHTTPError,
+    NotFoundError,
+)
 from dst.models import Subject, TableInfo, TableSummary
 from dst.parsing import parse_bulk, parse_jsonstat
 from dst.periods import period_starts
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Mapping
-    from typing import Self
 
     import polars as pl
+    import requests
     from wrapkit.cache import CacheDir
 
 DEFAULT_BASE_URL = "https://api.statbank.dk/v1"
@@ -100,36 +104,12 @@ _log = package_logger("dst")
 # A unit of "-" means "it varies"; it carries no information.
 _NO_UNIT = {"", "-"}
 
-
-class _PostSession:
-    """Make :func:`wrapkit.http.get_with_retries` send POST requests.
-
-    wrapkit's retry loop calls ``session.get``; this adapter answers that call
-    with ``session.post``, so the throttle, retries and logging are wrapkit's.
-    """
-
-    def __init__(self, session: requests.Session) -> None:
-        """Wrap a session.
-
-        Args:
-            session: The session that sends the requests.
-        """
-        self._session = session
-
-    def get(self, url: str, **kwargs: Any) -> requests.Response:
-        """POST to ``url``.
-
-        Args:
-            url: The URL.
-            **kwargs: Passed to :meth:`requests.Session.post`.
-
-        Returns:
-            The answer.
-        """
-        return self._session.post(url, **kwargs)
+# Sent on every request: the API requires UTF-8; variable codes hold Danish
+# letters.
+_HEADERS = {"Content-Type": "application/json; charset=utf-8"}
 
 
-class DSTClient:
+class DSTClient(BaseClient):
     """A thin, typed wrapper over the Statistics Denmark StatBank API.
 
     Example:
@@ -144,6 +124,18 @@ class DSTClient:
         with DSTClient(lang="da") as client:
             tables = client.tables(search="befolkning")
     """
+
+    distribution = "dst-client"
+    project_url = "https://github.com/hmorao95/dst-client"
+    default_base_url = DEFAULT_BASE_URL
+    default_timeout = DEFAULT_TIMEOUT
+    rate_limit = RATE_LIMIT
+    retry_policy = RETRY_POLICY
+    logger = _log
+    error_class = DSTError
+    default_cache_ttl = DEFAULT_CACHE_TTL
+    # The client's User-Agent replaces the one of a session passed in.
+    force_user_agent = True
 
     def __init__(  # ruff: ignore[too-many-parameters] - keyword-only configuration
         self,
@@ -179,62 +171,85 @@ class DSTClient:
             RateLimitError: If ``requests_per_second`` is faster than
                 :data:`RATE_LIMIT` (``wrapkit.http.RateLimitError``).
         """  # ruff: ignore[extraneous-docstring-exception] - RateLimitError propagates from wrapkit Throttle
-        from dst import __version__
-
         language = str(lang).strip().lower()
         if language not in LANGUAGES:
             msg = f"lang must be one of {', '.join(LANGUAGES)}, got {lang!r}."
             raise ValueError(msg)
         self.lang = language
-        # Strip a trailing slash so path joins never produce a double slash.
-        self.base_url = base_url.rstrip("/")
-        self.timeout = timeout
-        # Reuse the caller's session when given; otherwise create one we own
-        # and are responsible for closing.
-        self._session = session or requests.Session()
-        self._owns_session = session is None
-        self._headers = {
-            "User-Agent": user_agent(
-                "dst-client", __version__, "https://github.com/hmorao95/dst-client"
-            ),
-            # The API requires UTF-8; variable codes hold Danish letters.
-            "Content-Type": "application/json; charset=utf-8",
-        }
-        # One throttle per host, shared by every client in the process, gates
-        # every network request (retries included, cache hits excluded).
-        self._throttle = Throttle(
-            requests_per_second,
-            _log,
-            limit=RATE_LIMIT,
-            key=urlsplit(self.base_url).netloc or self.base_url,
-        )
-        self._cache = DiskCache(
-            resolve_cache_dir(cache_dir, "dst"), cache_ttl, logger=_log
+        # BaseClient owns the session (closed by close() and ``with`` when it
+        # created it), the User-Agent, the cache and the throttle: one per
+        # host, shared by every client in the process, gating every network
+        # request (retries included, cache hits excluded).
+        super().__init__(
+            # The base_url attribute is kept without a trailing slash.
+            base_url=base_url.rstrip("/"),
+            timeout=timeout,
+            session=session,
+            requests_per_second=requests_per_second,
+            cache_dir=cache_dir,
+            cache_ttl=cache_ttl,
         )
         # tableinfo answers, kept for the life of the client (BULK labels).
         self._info: dict[str, TableInfo] = {}
 
-    def __enter__(self) -> Self:
-        """Return ``self`` for use in a ``with`` block."""
-        return self
+    @override
+    def _repr_fields(self) -> dict[str, object]:
+        """Show the language and the timeout in ``repr``.
 
-    def __exit__(self, *_exc: object) -> None:
-        """Close the session on context-manager exit."""
-        self.close()
-
-    def close(self) -> None:
-        """Close the underlying HTTP session if this client created it."""
-        if self._owns_session:
-            self._session.close()
+        Returns:
+            ``lang``, then BaseClient's fields (``timeout``).
+        """
+        return {"lang": self.lang, **super()._repr_fields()}
 
     # -- low-level ---------------------------------------------------------
+
+    @override
+    def _announce(
+        self,
+        method: str,
+        label: str,
+        pairs: list[tuple[str, Any]],
+        body: object = None,
+    ) -> None:
+        """Log a request at DEBUG with its JSON body (the API is keyless).
+
+        Args:
+            method: The HTTP method.
+            label: The API function.
+            pairs: The query parameters (none: the body carries everything).
+            body: The UTF-8 JSON body.
+        """
+        del pairs
+        text = body.decode("utf-8") if isinstance(body, bytes) else body
+        self.logger.debug("%s %s %s", method, label, text)
+
+    @override
+    def _check(self, resp: requests.Response, label: str) -> None:
+        """Turn an error answer or an HTML page into the package's exception.
+
+        Args:
+            resp: The answer.
+            label: The API function.
+
+        Raises:
+            NotFoundError: If a table, variable or value does not exist.
+            CellLimitError: If the selection is over the format's cell limit.
+            DSTHTTPError: If the API refuses the request for another reason.
+            BlockedError: If the API answers with an HTML page.
+        """  # ruff: ignore[extraneous-docstring-exception] - raised by _raise_for_error and _refuse_html
+        del label
+        if not resp.ok:
+            _raise_for_error(resp)
+        _refuse_html(resp)
 
     def _post(
         self, function: str, body: dict[str, Any], *, stream: bool = False
     ) -> requests.Response:
         """Send one POST request and check its answer.
 
-        The body is sent as UTF-8 JSON with the Danish letters unescaped.
+        The body is sent as UTF-8 JSON with the Danish letters unescaped. An
+        answer that is not streamed goes through the cache, if the client has
+        one (keyed by the function and the body, ``lang`` included).
 
         Args:
             function: ``subjects``, ``tables``, ``tableinfo`` or ``data``.
@@ -249,26 +264,19 @@ class DSTClient:
             CellLimitError: If the selection is over the format's cell limit.
             DSTHTTPError: If the API refuses the request for another reason.
             BlockedError: If the API answers with an HTML page.
-        """  # ruff: ignore[extraneous-docstring-exception] - raised by _raise_for_error and _refuse_html
-        url = f"{self.base_url}/{function}"
+        """  # ruff: ignore[extraneous-docstring-exception] - raised by _check
         text = json.dumps({**body, "lang": self.lang}, ensure_ascii=False)
-        _log.debug("POST %s %s", function, text)
-        response = get_with_retries(
-            cast("requests.Session", _PostSession(self._session)),
-            url,
-            policy=RETRY_POLICY,
-            throttle=self._throttle,
-            logger=_log,
-            label=function,
+        # Encoded here, not passed as json=: requests would escape the Danish
+        # letters and drop the charset from the Content-Type.
+        return self._send(
+            "POST",
+            function,
             data=text.encode("utf-8"),
-            headers=self._headers,
-            timeout=self.timeout,
+            headers=_HEADERS,
+            label=function,
+            cache=not stream,
             stream=stream,
         )
-        if not response.ok:
-            _raise_for_error(response)
-        _refuse_html(response)
-        return response
 
     def _text(self, function: str, body: dict[str, Any]) -> str:
         """Send a request (or read the cache) and return the answer's text.
@@ -280,18 +288,10 @@ class DSTClient:
         Returns:
             The answer, decoded as UTF-8, without a byte-order mark.
         """
-        key = [("body", json.dumps(body, sort_keys=True, ensure_ascii=False))]
-        hit, cached = self._cache.get(f"{self.lang}/{function}", key)
-        if hit and isinstance(cached, str):
-            return cached
-        response = self._post(function, body)
-        # The API declares UTF-8; pin it so Danish letters never depend on
-        # guessing. CSV answers start with a byte-order mark.
-        response.encoding = "utf-8"
-        text = response.text.lstrip("﻿")
-        # Only successful answers are stored.
-        self._cache.put(f"{self.lang}/{function}", key, text)
-        return text
+        # BaseClient decodes the answer as UTF-8 (response_encoding), so
+        # Danish letters never depend on guessing. CSV answers start with a
+        # byte-order mark.
+        return self._post(function, body).text.lstrip("﻿")
 
     def _json(self, function: str, body: dict[str, Any]) -> Any:
         """Send a request (or read the cache) and decode the JSON answer.

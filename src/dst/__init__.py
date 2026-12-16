@@ -15,8 +15,7 @@ from dst.exceptions import (
 from dst.models import Subject, TableInfo, TableSummary, Value, Variable
 from dst.periods import period_start
 
-# Keep in sync with [project.version] in pyproject.toml and CITATION.cff. The
-# client reads it (when a client is built) for its User-Agent.
+# Keep in sync with [project.version] in pyproject.toml and CITATION.cff.
 __version__ = "0.1.0"
 
 # __all__ defines the supported API and what `from dst import *` exposes.
