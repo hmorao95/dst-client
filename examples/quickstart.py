@@ -1,12 +1,12 @@
-"""A runnable tour of dst-client (calls the live StatBank API, 4 requests)."""
+"""This module is a runnable tour of dst-client (calls the live StatBank API, 4 requests)."""
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-from dst import DSTClient
+from dst import DSTClient  # For the client the tour uses
 
 
 def main() -> None:
-    """Find a table, read its variables and fetch a few cells."""
+    """This function finds a table, reads its variables and fetches a few cells."""
     with DSTClient(lang="en") as client:
         print(client.tables(search="population quarter").head())
         print(client.variables("FOLK1A"))

@@ -1,14 +1,15 @@
-"""Exception types raised by the :mod:`dst` package."""
+"""This module defines the exception types raised by the :mod:`dst` package."""
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
 
 class DSTError(Exception):
-    """Base class for all errors raised by this package."""
+    """This class is the base class for all errors raised by this package."""
 
 
 class DSTHTTPError(DSTError):
-    """Raised when the StatBank API answers with a non-success status code.
+    """
+    This class is raised when the StatBank API answers with a non-success status code.
 
     The API answers every refused request with HTTP 400 and a JSON body
     ``{"errorTypeCode": ..., "message": ...}``; the code is kept in
@@ -18,7 +19,8 @@ class DSTHTTPError(DSTError):
     def __init__(
         self, status_code: int, url: str, message: str = "", error_code: str = ""
     ) -> None:
-        """Store request context alongside the human-readable message.
+        """
+        This method stores request context alongside the human-readable message.
 
         Args:
             status_code: HTTP status code returned by the API.
@@ -41,11 +43,12 @@ class DSTHTTPError(DSTError):
 
 
 class NotFoundError(DSTHTTPError):
-    """Raised when a table, variable or value does not exist (``EXTRACT-NOTFOUND``)."""
+    """This class is raised when a table, variable or value does not exist (``EXTRACT-NOTFOUND``)."""
 
 
 class CellLimitError(DSTHTTPError):
-    """Raised when a selection is over the cell limit of its format (``REQUEST-LIMIT``).
+    """
+    This class is raised when a selection is over the cell limit of its format (``REQUEST-LIMIT``).
 
     Non-streaming formats (CSV, JSON-stat, PX, XLSX, ...) stop at 1,000,000
     cells. Ask again with ``bulk=True`` (the streamed ``BULK`` format, which
@@ -54,7 +57,8 @@ class CellLimitError(DSTHTTPError):
 
 
 class BlockedError(DSTError):
-    """Raised when the API answers with an HTML page instead of data.
+    """
+    This class is raised when the API answers with an HTML page instead of data.
 
     That is a bot challenge, a maintenance page or a proxy error; the client
     never tries to get past it.

@@ -1,4 +1,5 @@
-"""Parsing of the StatBank ``data`` answers into long frames.
+"""
+This module parses the StatBank ``data`` answers into long frames.
 
 Two formats are read:
 
@@ -15,15 +16,15 @@ time code), ``value`` as text, ``status`` and ``unit``. :mod:`dst.client` adds
 the labels, dates and the tidy order.
 """
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-import csv
-import io
-import itertools
-import math
-from typing import Any
+import csv  # For reading BULK answers
+import io  # For reading text as a file
+import itertools  # For the cells of the dimension cube
+import math  # For the number of cells
+from typing import Any  # For loose JSON types
 
-import pandas as pd
+import pandas as pd  # For the long frames built here
 
 __all__ = ["JsonStat", "parse_bulk", "parse_jsonstat"]
 
@@ -35,7 +36,8 @@ _NO_UNIT = {"", "-"}
 
 
 class JsonStat:
-    """A decoded JSON-stat dataset, flattened to one row per cell.
+    """
+    This class is a decoded JSON-stat dataset, flattened to one row per cell.
 
     Attributes:
         dimensions: The dimension ids in order (``ContentsCode`` included).
@@ -52,7 +54,8 @@ class JsonStat:
     """
 
     def __init__(self, payload: Any) -> None:
-        """Flatten a decoded JSON-stat answer.
+        """
+        This method flattens a decoded JSON-stat answer.
 
         Args:
             payload: The decoded JSON (``{"dataset": {...}}`` or the bare
@@ -92,7 +95,8 @@ class JsonStat:
         self.frame = _cells(dataset, ids, codes)
 
     def _units(self, dimension: dict[str, Any]) -> dict[str, str | None]:
-        """Read the unit of each contents code.
+        """
+        This method reads the unit of each contents code.
 
         Args:
             dimension: The dataset's ``dimension`` object.
@@ -114,7 +118,8 @@ class JsonStat:
 def _cells(
     dataset: dict[str, Any], ids: list[str], codes: list[list[str]]
 ) -> pd.DataFrame:
-    """Build one row per cell of a JSON-stat dataset.
+    """
+    This function builds one row per cell of a JSON-stat dataset.
 
     Args:
         dataset: The dataset.
@@ -138,7 +143,8 @@ def _cells(
 
 
 def _ordered_codes(category: dict[str, Any]) -> list[str]:
-    """Return a category's codes in their ``index`` order.
+    """
+    This function returns a category's codes in their ``index`` order.
 
     Args:
         category: A JSON-stat ``category`` object.
@@ -156,7 +162,8 @@ def _ordered_codes(category: dict[str, Any]) -> list[str]:
 
 
 def _dense(raw: Any, total: int, name: str) -> list[Any]:
-    """Expand a JSON-stat ``value`` or ``status`` into one entry per cell.
+    """
+    This function expands a JSON-stat ``value`` or ``status`` into one entry per cell.
 
     Args:
         raw: An array, a position-to-entry object (sparse), one string for
@@ -187,7 +194,8 @@ def _dense(raw: Any, total: int, name: str) -> list[Any]:
 
 
 def parse_jsonstat(payload: Any) -> JsonStat:
-    """Flatten a decoded JSON-stat answer of the ``data`` function.
+    """
+    This function flattens a decoded JSON-stat answer of the ``data`` function.
 
     Args:
         payload: The decoded JSON.
@@ -199,7 +207,8 @@ def parse_jsonstat(payload: Any) -> JsonStat:
 
 
 def parse_bulk(text: str, *, decimal_comma: bool = False) -> pd.DataFrame:
-    """Read a BULK answer (codes only) into a frame of text.
+    """
+    This function reads a BULK answer (codes only) into a frame of text.
 
     Args:
         text: The answer.

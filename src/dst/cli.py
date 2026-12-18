@@ -1,4 +1,5 @@
-"""Command-line interface for the :mod:`dst` package, powered by python-fire.
+"""
+This module provides the command-line interface for the :mod:`dst` package, powered by python-fire.
 
 `Fire <https://github.com/google/python-fire>`_ turns the :class:`DSTCLI`
 class into a CLI: each public method becomes a subcommand and its parameters
@@ -38,23 +39,30 @@ Examples:
         dst --lang da data FOLK1A "Tid=(1)" --log-level info --log-file dst.log
 """
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-import io
-import sys
-from typing import TYPE_CHECKING, Any
+import io  # For telling redirected text streams
+import sys  # For the standard streams
+from typing import TYPE_CHECKING, Any  # For the type-checking guard and loose types
 
-import requests
-from wrapkit.cli import resolve_out, run, set_parse_fns
-from wrapkit.io import write_frame
-from wrapkit.log import configure_logging, package_logger
+import requests  # For catching request errors as expected failures
+from wrapkit.cli import (
+    resolve_out,  # For resolving output paths
+    run,  # For the shared Fire runner
+    set_parse_fns,  # For keeping text arguments as text
+)
+from wrapkit.io import write_frame  # For writing a frame by its file suffix
+from wrapkit.log import (
+    configure_logging,  # For the CLI's logging set-up
+    package_logger,  # For the package logger
+)
 
-from dst.client import DSTClient
-from dst.exceptions import DSTError
+from dst.client import DSTClient  # For the client the commands build
+from dst.exceptions import DSTError  # For the package's errors as expected failures
 
 if TYPE_CHECKING:
-    import pandas as pd
-    from wrapkit.cache import CacheDir
+    import pandas as pd  # For annotating the frames the commands print
+    from wrapkit.cache import CacheDir  # For annotating the cache folder option
 
 # The package logger (the client logs to it); the CLI attaches its handlers here.
 _log = package_logger("dst")
@@ -81,7 +89,8 @@ _TEXT_PARAMS = ("table", "variable", "search", "out", "output", "fmt")
 
 
 def _flatten(values: tuple[Any, ...]) -> list[str]:
-    """Flatten positional arguments Fire may have parsed into tuples or lists.
+    """
+    This function flattens positional arguments Fire may have parsed into tuples or lists.
 
     Args:
         values: The positional arguments.
@@ -99,7 +108,8 @@ def _flatten(values: tuple[Any, ...]) -> list[str]:
 
 
 def _selection(args: tuple[Any, ...]) -> dict[str, str]:
-    """Parse ``CODE=values`` arguments into a selection.
+    """
+    This function parses ``CODE=values`` arguments into a selection.
 
     Args:
         args: The positional arguments after the table code.
@@ -121,7 +131,8 @@ def _selection(args: tuple[Any, ...]) -> dict[str, str]:
 
 
 def _whole(value: Any, flag: str) -> int:
-    """Validate a whole-number flag.
+    """
+    This function validates a whole-number flag.
 
     Args:
         value: What Fire parsed.
@@ -140,7 +151,8 @@ def _whole(value: Any, flag: str) -> int:
 
 
 def _emit(frame: pd.DataFrame, out: str | None) -> str:
-    """Return a frame as CSV text, or write it to ``out``.
+    """
+    This function returns a frame as CSV text, or writes it to ``out``.
 
     Args:
         frame: The table.
@@ -156,7 +168,7 @@ def _emit(frame: pd.DataFrame, out: str | None) -> str:
 
 
 class DSTCLI:
-    """Query the Statistics Denmark StatBank API from the command line."""
+    """This class queries the Statistics Denmark StatBank API from the command line."""
 
     def __init__(
         self,
@@ -167,7 +179,8 @@ class DSTCLI:
         cache_dir: str | None = None,
         no_cache: bool = False,
     ) -> None:
-        """Capture options shared by every subcommand and set up logging.
+        """
+        This method captures options shared by every subcommand and sets up logging.
 
         Args:
             lang: Language of labels and metadata (``en`` or ``da``).
@@ -190,7 +203,8 @@ class DSTCLI:
         self._no_cache = no_cache
 
     def _client(self) -> DSTClient:
-        """Build a client configured with the shared options.
+        """
+        This method builds a client configured with the shared options.
 
         Returns:
             A new :class:`DSTClient`.
@@ -211,7 +225,8 @@ class DSTCLI:
         omit_inactive: bool = False,
         out: str | None = None,
     ) -> str:
-        """List the subject tree (``dst subjects [IDS...]``).
+        """
+        This method lists the subject tree (``dst subjects [IDS...]``).
 
         Args:
             *ids: Subject codes to start from; the top level when none.
@@ -238,7 +253,8 @@ class DSTCLI:
         include_inactive: bool = False,
         out: str | None = None,
     ) -> str:
-        """List tables (``dst tables [SUBJECTS...]``), searched or filtered.
+        """
+        This method lists tables (``dst tables [SUBJECTS...]``), searched or filtered.
 
         Args:
             *subjects: Only tables under these subject codes.
@@ -262,7 +278,8 @@ class DSTCLI:
         return _emit(frame, out)
 
     def info(self, table: str) -> dict[str, str]:
-        """Show a table's metadata in brief (``dst info FOLK1A``).
+        """
+        This method shows a table's metadata in brief (``dst info FOLK1A``).
 
         Args:
             table: The table code.
@@ -293,7 +310,8 @@ class DSTCLI:
         return summary
 
     def variables(self, table: str, out: str | None = None) -> str:
-        """List a table's variables (``dst variables FOLK1A``).
+        """
+        This method lists a table's variables (``dst variables FOLK1A``).
 
         Args:
             table: The table code.
@@ -307,7 +325,8 @@ class DSTCLI:
         return _emit(frame, out)
 
     def values(self, table: str, variable: str, out: str | None = None) -> str:
-        """List a variable's values (``dst values FOLK1A OMRÅDE``).
+        """
+        This method lists a variable's values (``dst values FOLK1A OMRÅDE``).
 
         Args:
             table: The table code.
@@ -330,7 +349,8 @@ class DSTCLI:
         no_labels: bool = False,
         out: str | None = None,
     ) -> str:
-        """Fetch data (``dst data TABLE CODE=values ...``) as tidy CSV.
+        """
+        This method fetches data (``dst data TABLE CODE=values ...``) as tidy CSV.
 
         Args:
             table: The table code.
@@ -359,7 +379,8 @@ class DSTCLI:
         *selection: str,
         fmt: str = "BULK",
     ) -> str:
-        """Stream the raw answer of any format to a file.
+        """
+        This method streams the raw answer of any format to a file.
 
         ``dst download PATH TABLE CODE=values ...``.
 
@@ -384,7 +405,8 @@ set_parse_fns(DSTCLI, dict.fromkeys(_TEXT_PARAMS, str))
 
 
 def main(argv: list[str] | None = None) -> Any:
-    """Entry point for the ``dst`` console script.
+    """
+    This function is the entry point for the ``dst`` console script.
 
     Args:
         argv: Optional argument list; defaults to ``sys.argv`` when ``None``.
@@ -409,7 +431,8 @@ def main(argv: list[str] | None = None) -> Any:
 
 
 def _utf8_pipes() -> None:
-    """Write UTF-8 to stdout and stderr when they are pipes or files.
+    """
+    This function writes UTF-8 to stdout and stderr when they are pipes or files.
 
     On Windows, Python writes to a pipe or a file in the ANSI code page
     (cp1252), so Danish text piped to another program or redirected to a
@@ -424,7 +447,8 @@ def _utf8_pipes() -> None:
 
 
 def cli() -> None:
-    """Run the ``dst`` console script (and ``python -m dst``).
+    """
+    This function runs the ``dst`` console script (and ``python -m dst``).
 
     The console-script wrapper passes the entry point's return value to
     ``sys.exit``, which would print a command's output a second time, to
