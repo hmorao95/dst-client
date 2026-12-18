@@ -43,6 +43,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `.gitattributes` stores text files with LF endings (the recorded CSV
   fixtures keep their CRLF bytes); an `.editorconfig` and a pull request
   template were added.
+- Every import carries a comment on what the module uses it for, and every
+  docstring summary starts with "This module", "This class", "This method" or
+  "This function".
 
 ### Security
 

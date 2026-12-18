@@ -1,15 +1,15 @@
-"""Tests for the JSON-stat and BULK parsers."""
+"""This module tests the JSON-stat and BULK parsers."""
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-import pytest
+import pytest  # For raises
 
-from dst.parsing import parse_bulk, parse_jsonstat
-from tests.conftest import load, raw
+from dst.parsing import parse_bulk, parse_jsonstat  # For the parsers under test
+from tests.conftest import load, raw  # For recorded answers
 
 
 def test_jsonstat_flattens_row_major():
-    """Cells follow the dimensions in row-major order."""
+    """This function checks that cells follow the dimensions in row-major order."""
     stat = parse_jsonstat(load("data_folk1a"))
     assert stat.dimensions == ["OMRÅDE", "KØN", "ContentsCode", "Tid"]
     assert stat.time == "Tid"
@@ -26,12 +26,12 @@ def test_jsonstat_flattens_row_major():
 
 
 def test_jsonstat_other_source():
-    """DNVALD names Danmarks Nationalbank as its source."""
+    """This function checks that DNVALD names Danmarks Nationalbank as its source."""
     assert parse_jsonstat(load("data_dnvald")).source == "Danmarks Nationalbank"
 
 
 def test_jsonstat_list_index_sparse_values_and_bare_dataset():
-    """A list index, sparse values and status, and a bare dataset are read."""
+    """This function checks that a list index, sparse values and status, and a bare dataset are read."""
     dataset = {
         "dimension": {
             "id": ["A", "Tid"],
@@ -51,7 +51,7 @@ def test_jsonstat_list_index_sparse_values_and_bare_dataset():
 
 
 def test_jsonstat_errors():
-    """A non-dataset, wrong sizes and a short value array are errors."""
+    """This function checks that a non-dataset, wrong sizes and a short value array are errors."""
     with pytest.raises(ValueError, match="not a JSON-stat dataset"):
         parse_jsonstat([1])
     payload = load("data_folk1a")
@@ -65,7 +65,7 @@ def test_jsonstat_errors():
 
 
 def test_bulk_danish_decimal_comma():
-    """Danish BULK answers use a decimal comma."""
+    """This function checks that Danish BULK answers use a decimal comma."""
     frame = parse_bulk(raw("bulk_pris111_da.csv").decode("utf-8"), decimal_comma=True)
     assert frame.columns.tolist() == ["VAREGR", "ENHED", "TID", "value", "status"]
     assert frame["value"].tolist() == [117.8, 0.9, 1.2]
@@ -73,7 +73,7 @@ def test_bulk_danish_decimal_comma():
 
 
 def test_bulk_bad_header():
-    """A text without INDHOLD last is not a BULK answer."""
+    """This function checks that a text without INDHOLD last is not a BULK answer."""
     with pytest.raises(ValueError, match="INDHOLD"):
         parse_bulk("A;B\n1;2\n")
     with pytest.raises(ValueError, match="INDHOLD"):
@@ -81,7 +81,7 @@ def test_bulk_bad_header():
 
 
 def test_bulk_header_only():
-    """A BULK answer with no rows is an empty frame."""
+    """This function checks that a BULK answer with no rows is an empty frame."""
     frame = parse_bulk("\ufeffA;TID;INDHOLD\r\n")
     assert frame.empty
     assert frame.columns.tolist() == ["A", "TID", "value", "status"]

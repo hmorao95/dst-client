@@ -1,12 +1,12 @@
-"""Tests for the StatBank time codes."""
+"""This module tests the StatBank time codes."""
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-import pandas as pd
-import pytest
+import pandas as pd  # For expected timestamps
+import pytest  # For parametrised cases
 
-from dst import period_start
-from dst.periods import period_starts
+from dst import period_start  # For the single-code helper
+from dst.periods import period_starts  # For the series helper
 
 
 @pytest.mark.parametrize(
@@ -26,7 +26,7 @@ from dst.periods import period_starts
     ],
 )
 def test_period_start(code, expected):
-    """Each time code form starts on its first day."""
+    """This function checks that each time code form starts on its first day."""
     assert period_start(code) == pd.Timestamp(expected)
 
 
@@ -34,12 +34,12 @@ def test_period_start(code, expected):
     "code", ["2023/2024", "2024M13", "2024M02D30", "2021U53", "", "abc"]
 )
 def test_period_start_unknown(code):
-    """Other forms and impossible dates give None."""
+    """This function checks that other forms and impossible dates give None."""
     assert period_start(code) is None
 
 
 def test_period_starts_series():
-    """Unknown codes become NaT in a datetime64 series."""
+    """This function checks that unknown codes become NaT in a datetime64 series."""
     series = period_starts(["2024K1", "x", "2024K1"])
     assert series.dtype == "datetime64[ns]"
     assert series.isna().tolist() == [False, True, False]

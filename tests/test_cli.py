@@ -1,30 +1,42 @@
-"""Tests for the ``dst`` command line (python-fire), driven through ``main``."""
+"""This module tests the ``dst`` command line (python-fire), driven through ``main``."""
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-import io
-from pathlib import Path
+import io  # For reading CSV output
+from pathlib import Path  # For the expected output path
 
-import pandas as pd
-import pytest
-import responses
+import pandas as pd  # For reading CSV output as frames
+import pytest  # For raises and monkeypatching
+import responses  # For mocking the HTTP API
 
-from dst.cli import _flatten, _selection, _utf8_pipes, _whole, cli, main
-from tests.conftest import add_body, add_json, raw, sent
+from dst.cli import (
+    _flatten,  # For the argument flattener under test
+    _selection,  # For the selection parser under test
+    _utf8_pipes,  # For the UTF-8 stream switch under test
+    _whole,  # For the whole-number check under test
+    cli,  # For the console-script entry point
+    main,  # For running commands
+)
+from tests.conftest import (
+    add_body,  # For registering non-JSON answers
+    add_json,  # For registering JSON answers
+    raw,  # For recorded answer bytes
+    sent,  # For reading the request bodies sent
+)
 
 
 def _read(out: str) -> pd.DataFrame:
-    """Parse CSV output, keeping text columns as text."""
+    """This function parses CSV output, keeping text columns as text."""
     return pd.read_csv(io.StringIO(out), dtype=str)
 
 
 def test_flatten_joins_fire_tuples():
-    """Fire's reading of ``A,B`` as a tuple is joined back."""
+    """This function checks that Fire's reading of ``A,B`` as a tuple is joined back."""
     assert _flatten(("A", ("B", 1), ["C"])) == ["A", "B,1", "C"]
 
 
 def test_selection_arguments():
-    """``CODE=values`` arguments make a selection; others are refused."""
+    """This function checks that ``CODE=values`` arguments make a selection; others are refused."""
     assert _selection(("OMRÅDE=000,101", ("Tid=2024K1", "2024K2"))) == {
         "OMRÅDE": "000,101",
         "Tid": "2024K1,2024K2",
@@ -36,14 +48,14 @@ def test_selection_arguments():
 
 @pytest.mark.parametrize("bad", ["7", 7.5, True])
 def test_whole_numbers(bad):
-    """Only a whole number is accepted."""
+    """This function checks that only a whole number is accepted."""
     with pytest.raises(ValueError, match="past-days"):
         _whole(bad, "past-days")
 
 
 @responses.activate
 def test_subjects(capsys):
-    """``dst subjects`` prints the top level as CSV."""
+    """This function checks that ``dst subjects`` prints the top level as CSV."""
     add_json("subjects", "subjects")
     out = main(["subjects"])
     frame = _read(out)
@@ -53,7 +65,7 @@ def test_subjects(capsys):
 
 @responses.activate
 def test_subjects_recursive_from_ids():
-    """Subject codes and ``--recursive`` go to the API."""
+    """This function checks that subject codes and ``--recursive`` go to the API."""
     add_json("subjects", "subjects_tree_2")
     main(["subjects", "2", "--recursive", "--omit-inactive"])
     body = sent()
@@ -64,7 +76,7 @@ def test_subjects_recursive_from_ids():
 
 @responses.activate
 def test_tables_search_and_days():
-    """``--search`` stays text; ``--past-days`` must be whole."""
+    """This function checks that ``--search`` stays text; ``--past-days`` must be whole."""
     add_json("tables", "tables_subject_3")
     out = main(["tables", "3", "--search", "demand, supply", "--include-inactive"])
     assert _read(out)["id"].tolist() == ["NAN1", "VNAN1"]
@@ -77,7 +89,7 @@ def test_tables_search_and_days():
 
 @responses.activate
 def test_info_variables_values():
-    """Metadata in brief, the variables and one variable's values."""
+    """This function checks metadata in brief, the variables and one variable's values."""
     add_json("tableinfo", "tableinfo_folk1a")
     info = main(["info", "FOLK1A"])
     assert info["text"] == "Population at the first day of the quarter"
@@ -94,7 +106,7 @@ def test_info_variables_values():
 
 @responses.activate
 def test_info_required_variable():
-    """A variable that cannot be eliminated is marked required."""
+    """This function checks that a variable that cannot be eliminated is marked required."""
     add_json("tableinfo", "tableinfo_nan1")
     info = main(["info", "NAN1"])
     assert info["TRANSAKT"].endswith("required)")
@@ -102,7 +114,7 @@ def test_info_required_variable():
 
 @responses.activate
 def test_data():
-    """``dst data`` sends the selection and prints tidy CSV."""
+    """This function checks that ``dst data`` sends the selection and prints tidy CSV."""
     add_json("data", "data_folk1a")
     out = main(["data", "FOLK1A", "OMRÅDE=000,101", "KØN=1,2", "Tid=2024K1"])
 
@@ -118,7 +130,7 @@ def test_data():
 
 @responses.activate
 def test_data_flags_and_out(tmp_path, monkeypatch):
-    """Bare flags before the table; ``--out`` writes a file under outputs/."""
+    """This function checks bare flags before the table, and that ``--out`` writes a file under outputs/."""
     monkeypatch.chdir(tmp_path)
     add_json("data", "data_folk1a")
     status = main(
@@ -148,7 +160,7 @@ def test_data_flags_and_out(tmp_path, monkeypatch):
 
 @responses.activate
 def test_data_bulk():
-    """``--bulk`` asks for BULK after the table's metadata."""
+    """This function checks that ``--bulk`` asks for BULK after the table's metadata."""
     add_json("tableinfo", "tableinfo_nan1")
     add_body("data", raw("bulk_nan1.csv"))
     out = main(["data", "NAN1", "TRANSAKT=*", "PRISENHED=*", "Tid=1966", "--bulk"])
@@ -158,7 +170,7 @@ def test_data_bulk():
 
 @responses.activate
 def test_download(tmp_path):
-    """``dst download`` streams the raw answer to a file."""
+    """This function checks that ``dst download`` streams the raw answer to a file."""
     add_body("data", raw("csv_folk1a.csv"))
     target = tmp_path / "raw.csv"
     status = main(
@@ -178,7 +190,7 @@ def test_download(tmp_path):
 
 @responses.activate
 def test_errors_exit_1(capsys):
-    """An API refusal prints one line and exits 1."""
+    """This function checks that an API refusal prints one line and exits 1."""
     add_json("tableinfo", "error_table", status=400)
     with pytest.raises(SystemExit) as info:
         main(["info", "NOPE99"])
@@ -187,7 +199,7 @@ def test_errors_exit_1(capsys):
 
 
 def test_bad_language_exits_1(capsys):
-    """An invalid flag value is an expected error."""
+    """This function checks that an invalid flag value is an expected error."""
     with pytest.raises(SystemExit):
         main(["--lang", "de", "subjects"])
     assert "lang must be one of" in capsys.readouterr().err
@@ -195,7 +207,7 @@ def test_bad_language_exits_1(capsys):
 
 @responses.activate
 def test_cache_flags(tmp_path):
-    """``--cache-dir`` caches; ``--no-cache`` overrides it."""
+    """This function checks that ``--cache-dir`` caches; ``--no-cache`` overrides it."""
     add_json("subjects", "subjects")
     main(["--cache-dir", str(tmp_path), "subjects"])
     main(["--cache-dir", str(tmp_path), "subjects"])
@@ -206,14 +218,14 @@ def test_cache_flags(tmp_path):
 
 @responses.activate
 def test_cli_entry_point_returns_none(monkeypatch):
-    """The console script returns None, so a success exits 0."""
+    """This function checks that the console script returns None, so a success exits 0."""
     add_json("subjects", "subjects")
     monkeypatch.setattr("sys.argv", ["dst", "subjects"])
     assert cli() is None
 
 
 def test_utf8_pipes(tmp_path, monkeypatch):
-    """Redirected output is switched to UTF-8."""
+    """This function checks that redirected output is switched to UTF-8."""
     with (tmp_path / "out.txt").open("w", encoding="cp1252") as piped:
         monkeypatch.setattr("sys.__stdout__", piped)
         monkeypatch.setattr("sys.__stderr__", None)
@@ -222,7 +234,7 @@ def test_utf8_pipes(tmp_path, monkeypatch):
 
 
 def test_module_entry_point_runs_cli():
-    """``python -m dst`` runs the same ``cli`` as the console script."""
-    import dst.__main__ as module_main
+    """This function checks that ``python -m dst`` runs the same ``cli`` as the console script."""
+    import dst.__main__ as module_main  # For the __main__ module
 
     assert module_main.cli is cli

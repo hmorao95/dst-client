@@ -1,25 +1,39 @@
-"""Tests for :class:`dst.DSTClient` against recorded answers."""
+"""This module tests :class:`dst.DSTClient` against recorded answers."""
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-import base64
-import json
+import base64  # For decoding cached answers
+import json  # For reading the cache file
 
-import pandas as pd
-import pytest
-import responses
-from wrapkit.http import RateLimitError
-from wrapkit.testing import FakeResponse, FakeSession
+import pandas as pd  # For missing-value checks
+import pytest  # For raises and monkeypatching
+import responses  # For mocking the HTTP API
+from wrapkit.http import RateLimitError  # For checking refused rates
+from wrapkit.testing import (
+    FakeResponse,  # For a canned answer
+    FakeSession,  # For a recording session
+)
 
 from dst import (
-    BlockedError,
-    CellLimitError,
-    DSTClient,
-    DSTHTTPError,
-    NotFoundError,
+    BlockedError,  # For checking HTML answers
+    CellLimitError,  # For checking cell-limit refusals
+    DSTClient,  # For the client under test
+    DSTHTTPError,  # For checking other refusals
+    NotFoundError,  # For checking unknown tables and values
 )
-from dst.client import CELL_LIMIT, _selection, split_values
-from tests.conftest import BASE, add_body, add_json, load, raw, sent
+from dst.client import (
+    CELL_LIMIT,  # For checking the documented cell limit
+    _selection,  # For the request-body builder
+    split_values,  # For the selection splitter
+)
+from tests.conftest import (
+    BASE,  # For the mocked base URL
+    add_body,  # For registering non-JSON answers
+    add_json,  # For registering JSON answers
+    load,  # For recorded JSON answers
+    raw,  # For recorded answer bytes
+    sent,  # For reading the request bodies sent
+)
 
 FOLK1A = {"OMRÅDE": "000,101", "KØN": ["1", "2"], "Tid": "2024K1"}
 NAN1 = {"TRANSAKT": "*", "PRISENHED": "*", "Tid": "1966"}
@@ -29,24 +43,24 @@ NAN1 = {"TRANSAKT": "*", "PRISENHED": "*", "Tid": "1966"}
 
 
 def test_bad_language():
-    """Only en and da are accepted."""
+    """This function checks that only en and da are accepted."""
     with pytest.raises(ValueError, match="lang must be one of en, da"):
         DSTClient(lang="de")
 
 
 def test_language_is_normalised():
-    """``lang`` ignores case and blanks."""
+    """This function checks that ``lang`` ignores case and blanks."""
     assert DSTClient(lang=" DA ").lang == "da"
 
 
 def test_faster_than_the_limit_is_refused():
-    """Asking for more than one request per second is an error."""
+    """This function checks that asking for more than one request per second is an error."""
     with pytest.raises(RateLimitError):
         DSTClient(requests_per_second=5)
 
 
 def test_caller_session_is_not_closed():
-    """A session passed in stays open after the client closes."""
+    """This function checks that a session passed in stays open after the client closes."""
     session = FakeSession()
     with DSTClient(session=session):
         pass
@@ -54,7 +68,7 @@ def test_caller_session_is_not_closed():
 
 
 def test_own_session_is_closed():
-    """A session the client created is closed with it."""
+    """This function checks that a session the client created is closed with it."""
     with DSTClient() as client:
         session = client.session
         closed = []
@@ -63,12 +77,12 @@ def test_own_session_is_closed():
 
 
 def test_repr():
-    """The repr names the language and the timeout."""
+    """This function checks that the repr names the language and the timeout."""
     assert repr(DSTClient(lang="da", timeout=5)) == "DSTClient(lang='da', timeout=5)"
 
 
 def test_post_headers_replace_a_session_user_agent():
-    """Every POST sends the client's User-Agent and a UTF-8 JSON body."""
+    """This function checks that every POST sends the client's User-Agent and a UTF-8 JSON body."""
     session = FakeSession(FakeResponse(json=load("subjects")))
     session.headers["User-Agent"] = "someone-else/1.0"
     client = DSTClient(session=session, base_url=f"{BASE}/")
@@ -85,7 +99,7 @@ def test_post_headers_replace_a_session_user_agent():
 
 
 def test_cell_limit_constant():
-    """The documented cell limit of non-streaming formats."""
+    """This function checks the documented cell limit of non-streaming formats."""
     assert CELL_LIMIT == 1_000_000
 
 
@@ -94,7 +108,7 @@ def test_cell_limit_constant():
 
 @responses.activate
 def test_subjects_top_level(client):
-    """The top level of the subject tree, as POST JSON in English."""
+    """This function checks the top level of the subject tree, as POST JSON in English."""
     add_json("subjects", "subjects")
     subjects = client.subjects()
 
@@ -118,7 +132,7 @@ def test_subjects_top_level(client):
 
 @responses.activate
 def test_subjects_tree_with_tables(client):
-    """A recursive tree with the tables of its leaves."""
+    """This function checks a recursive tree with the tables of its leaves."""
     add_json("subjects", "subjects_tree_2")
     tree = client.subjects("2", recursive=True, include_tables=True)
 
@@ -132,7 +146,7 @@ def test_subjects_tree_with_tables(client):
 
 @responses.activate
 def test_subjects_frame(client):
-    """The tree flattened, parents before children."""
+    """This function checks the tree flattened, parents before children."""
     add_json("subjects", "subjects_tree_2")
     frame = client.subjects_frame(["2"], recursive=True)
 
@@ -152,7 +166,7 @@ def test_subjects_frame(client):
 
 @responses.activate
 def test_tables_recently_updated(client):
-    """``past_days`` asks for recently updated tables."""
+    """This function checks that ``past_days`` asks for recently updated tables."""
     add_json("tables", "tables_past_days")
     frame = client.tables(past_days=1)
 
@@ -170,7 +184,7 @@ def test_tables_recently_updated(client):
 
 @responses.activate
 def test_tables_search_and_subjects(client):
-    """``search`` filters the list here; ``subjects`` goes to the API."""
+    """This function checks that ``search`` filters the list here; ``subjects`` goes to the API."""
     add_json("tables", "tables_subject_3")
     frame = client.tables("3", search="demand SUPPLY", include_inactive=True)
 
@@ -181,27 +195,27 @@ def test_tables_search_and_subjects(client):
 
 @responses.activate
 def test_tables_search_no_match(client):
-    """A search that matches nothing gives an empty frame."""
+    """This function checks that a search that matches nothing gives an empty frame."""
     add_json("tables", "tables_subject_3")
     assert client.tables(search="nothing-like-this").empty
 
 
 @pytest.mark.parametrize("bad", [0, -1, 1.5, True])
 def test_past_days_must_be_positive(client, bad):
-    """``past_days`` is a whole number of days."""
+    """This function checks that ``past_days`` is a whole number of days."""
     with pytest.raises(ValueError, match="past_days"):
         client.table_list(past_days=bad)
 
 
 def test_empty_subject_codes(client):
-    """An empty subject list is an error, not a request for everything."""
+    """This function checks that an empty subject list is an error, not a request for everything."""
     with pytest.raises(ValueError, match="at least one code"):
         client.subjects(" , ")
 
 
 @responses.activate
 def test_unexpected_list_answer(client):
-    """A list function answering an object is an error."""
+    """This function checks that a list function answering an object is an error."""
     add_json("tables", {"oops": 1})
     with pytest.raises(ValueError, match="expected a list"):
         client.tables()
@@ -212,7 +226,7 @@ def test_unexpected_list_answer(client):
 
 @responses.activate
 def test_tableinfo(client):
-    """Variables and values; contacts are not kept; one request per table."""
+    """This function checks variables and values, that contacts are not kept and that each table takes one request."""
     add_json("tableinfo", "tableinfo_folk1a")
     info = client.tableinfo("folk1a")
     again = client.tableinfo("FOLK1A")
@@ -242,7 +256,7 @@ def test_tableinfo(client):
 
 @responses.activate
 def test_tableinfo_unknown_variable(client):
-    """Looking up a variable the table lacks names the ones it has."""
+    """This function checks that looking up a variable the table lacks names the ones it has."""
     add_json("tableinfo", "tableinfo_folk1a")
     with pytest.raises(KeyError, match="has no variable 'NOPE'"):
         client.tableinfo("FOLK1A").variable("NOPE")
@@ -250,7 +264,7 @@ def test_tableinfo_unknown_variable(client):
 
 @responses.activate
 def test_variables_and_values(client):
-    """The variables and one variable's values as frames."""
+    """This function checks the variables and one variable's values as frames."""
     add_json("tableinfo", "tableinfo_folk1a")
     variables = client.variables("FOLK1A")
     values = client.values("FOLK1A", "kØn")
@@ -264,7 +278,7 @@ def test_variables_and_values(client):
 
 @responses.activate
 def test_values_unknown_variable(client):
-    """An unknown variable is a ValueError."""
+    """This function checks that an unknown variable is a ValueError."""
     add_json("tableinfo", "tableinfo_folk1a")
     with pytest.raises(ValueError, match="no variable"):
         client.values("FOLK1A", "NOPE")
@@ -272,14 +286,14 @@ def test_values_unknown_variable(client):
 
 @responses.activate
 def test_tableinfo_not_an_object(client):
-    """A tableinfo answer that is not an object is an error."""
+    """This function checks that a tableinfo answer that is not an object is an error."""
     add_json("tableinfo", [1, 2])
     with pytest.raises(ValueError, match="not an object"):
         client.tableinfo("FOLK1A")
 
 
 def test_blank_table(client):
-    """A blank table code is refused before any request."""
+    """This function checks that a blank table code is refused before any request."""
     with pytest.raises(ValueError, match="table code"):
         client.tableinfo("  ")
 
@@ -289,7 +303,7 @@ def test_blank_table(client):
 
 @responses.activate
 def test_data_jsonstat(client):
-    """Codes, labels, the period and its date, value, unit and status."""
+    """This function checks codes, labels, the period and its date, value, unit and status."""
     add_json("data", "data_folk1a")
     frame = client.data("folk1a", FOLK1A)
 
@@ -332,7 +346,7 @@ def test_data_jsonstat(client):
 
 @responses.activate
 def test_data_without_labels(client):
-    """``labels=False`` keeps only the codes."""
+    """This function checks that ``labels=False`` keeps only the codes."""
     add_json("data", "data_folk1a")
     frame = client.data("FOLK1A", FOLK1A, labels=False)
     assert frame.columns.tolist() == [
@@ -348,7 +362,7 @@ def test_data_without_labels(client):
 
 @responses.activate
 def test_data_missing_values_keep_their_status(client):
-    """``null`` values are NaN, with the API's ``..`` in ``status``."""
+    """This function checks that ``null`` values are NaN, with the API's ``..`` in ``status``."""
     add_json("data", "data_nan1")
     frame = client.data("NAN1", NAN1)
 
@@ -362,7 +376,7 @@ def test_data_missing_values_keep_their_status(client):
 
 @responses.activate
 def test_data_daily_codes(client):
-    """Daily codes (``2026M12D08``) become their day; a GET-recorded answer."""
+    """This function checks that daily codes (``2026M12D08``) become their day, on a GET-recorded answer."""
     add_json("data", "data_dnvald")
     frame = client.data("DNVALD", {"VALUTA": "USD", "KURTYP": "KBH", "Tid": "(-n+3)"})
 
@@ -377,7 +391,7 @@ def test_data_daily_codes(client):
 
 @responses.activate
 def test_data_monthly_wide(client):
-    """``wide=True``: one column per series, named by its codes."""
+    """This function checks ``wide=True``: one column per series, named by its codes."""
     add_json("data", "data_pris111")
     frame = client.data("PRIS111", {"ENHED": "*", "Tid": "2024M01,2024M02"}, wide=True)
 
@@ -391,7 +405,7 @@ def test_data_monthly_wide(client):
 
 @responses.activate
 def test_data_wide_several_variables(client):
-    """Series names join the codes of every variable with dots."""
+    """This function checks that series names join the codes of every variable with dots."""
     add_json("data", "data_folk1a")
     frame = client.data("FOLK1A", FOLK1A, wide=True)
     assert frame.columns.tolist() == [
@@ -407,7 +421,7 @@ def test_data_wide_several_variables(client):
 
 @responses.activate
 def test_data_wide_no_variables(client):
-    """With every variable but time eliminated, the single column is ``value``."""
+    """This function checks that with every variable but time eliminated, the single column is ``value``."""
     payload = load("data_folk1a")
     dims = payload["dataset"]["dimension"]
     for name in ("OMRÅDE", "KØN"):
@@ -423,7 +437,7 @@ def test_data_wide_no_variables(client):
 
 @responses.activate
 def test_data_without_time_selection_logs(client, caplog):
-    """No time selection: the API's latest period, noted at DEBUG."""
+    """This function checks a query with no time selection: the API's latest period, noted at DEBUG."""
     add_json("data", "data_folk1a")
     with caplog.at_level("DEBUG", logger="dst"):
         client.data("FOLK1A", {"OMRÅDE": "000,101", "KØN": "1,2"})
@@ -432,7 +446,7 @@ def test_data_without_time_selection_logs(client, caplog):
 
 @responses.activate
 def test_data_empty(client):
-    """An answer without cells gives an empty frame with the tidy columns."""
+    """This function checks that an answer without cells gives an empty frame with the tidy columns."""
     payload = load("data_folk1a")
     dims = payload["dataset"]["dimension"]
     dims["Tid"]["category"] = {"index": {}, "label": {}}
@@ -449,7 +463,7 @@ def test_data_empty(client):
 
 @responses.activate
 def test_data_as_polars(client):
-    """``as_polars=True`` returns a polars frame."""
+    """This function checks that ``as_polars=True`` returns a polars frame."""
     add_json("data", "data_folk1a")
     frame = client.data("FOLK1A", FOLK1A, as_polars=True)
     assert frame.shape == (4, 9)
@@ -457,7 +471,7 @@ def test_data_as_polars(client):
 
 @responses.activate
 def test_data_bulk(client):
-    """BULK: codes in a semicolon text, labels from tableinfo, ``..`` kept."""
+    """This function checks BULK: codes in a semicolon text, labels from tableinfo, ``..`` kept."""
     add_json("tableinfo", "tableinfo_nan1")
     add_body("data", raw("bulk_nan1.csv"))
     frame = client.data("NAN1", NAN1, bulk=True)
@@ -479,7 +493,7 @@ def test_data_bulk(client):
 
 @responses.activate
 def test_bulk_matches_jsonstat(client):
-    """The same selection gives the same values in either format."""
+    """This function checks that the same selection gives the same values in either format."""
     add_json("data", "data_nan1")
     add_json("tableinfo", "tableinfo_nan1")
     add_body("data", raw("bulk_nan1.csv"))
@@ -490,7 +504,7 @@ def test_bulk_matches_jsonstat(client):
 
 @responses.activate
 def test_bulk_needs_every_variable(client):
-    """BULK cannot eliminate a variable: the missing ones are named."""
+    """This function checks that BULK cannot eliminate a variable: the missing ones are named."""
     add_json("tableinfo", "tableinfo_nan1")
     with pytest.raises(ValueError, match="missing: PRISENHED"):
         client.data("NAN1", {"TRANSAKT": "*", "Tid": "1966"}, bulk=True)
@@ -498,7 +512,7 @@ def test_bulk_needs_every_variable(client):
 
 @responses.activate
 def test_bulk_unknown_column(client):
-    """A BULK column the table lacks is an error."""
+    """This function checks that a BULK column the table lacks is an error."""
     add_json("tableinfo", "tableinfo_nan1")
     add_body("data", b"TRANSAKT;NOPE;PRISENHED;TID;INDHOLD\r\nB1GQK;x;V_M;1966;1\r\n")
     with pytest.raises(ValueError, match="unknown column 'NOPE'"):
@@ -507,7 +521,7 @@ def test_bulk_unknown_column(client):
 
 @responses.activate
 def test_bulk_unit(client):
-    """A table with one unit puts it in ``unit``."""
+    """This function checks that a table with one unit puts it in ``unit``."""
     info = load("tableinfo_nan1")
     info["unit"] = "bill. DKK"
     add_json("tableinfo", info)
@@ -517,7 +531,7 @@ def test_bulk_unit(client):
 
 
 def test_selection_parsing():
-    """Strings split on top-level commas; lists and ints pass through."""
+    """This function checks that strings split on top-level commas; lists and ints pass through."""
     assert _selection({"A": "1, 2", "B": ["x", " y "], "C": 2024}) == [
         ("A", ["1", "2"]),
         ("B", ["x", "y"]),
@@ -529,7 +543,7 @@ def test_selection_parsing():
 
 
 def test_split_values_keeps_bracketed_commas():
-    """A comma inside a sum or an nth rule does not split it."""
+    """This function checks that a comma inside a sum or an nth rule does not split it."""
     assert split_values("sum(0-4,5-9),10,[x,y],(-n+3)") == [
         "sum(0-4,5-9)",
         "10",
@@ -543,7 +557,7 @@ def test_split_values_keeps_bracketed_commas():
 
 @responses.activate
 def test_data_raw_csv(client):
-    """``data_raw`` returns the text without its byte-order mark."""
+    """This function checks that ``data_raw`` returns the text without its byte-order mark."""
     add_body("data", raw("csv_folk1a.csv"))
     text = client.data_raw("folk1a", FOLK1A, fmt="csv", time_order="Ascending")
 
@@ -555,7 +569,7 @@ def test_data_raw_csv(client):
 
 
 def test_data_raw_refuses_binary_and_unknown(client):
-    """Binary formats go through download; unknown formats are refused."""
+    """This function checks that binary formats go through download; unknown formats are refused."""
     with pytest.raises(ValueError, match="download"):
         client.data_raw("FOLK1A", fmt="xlsx")
     with pytest.raises(ValueError, match="fmt must be one of"):
@@ -564,7 +578,7 @@ def test_data_raw_refuses_binary_and_unknown(client):
 
 @responses.activate
 def test_download_streams_to_file(client, tmp_path):
-    """``download`` writes the answer's bytes as served."""
+    """This function checks that ``download`` writes the answer's bytes as served."""
     add_body("data", raw("bulk_nan1.csv"))
     path = client.download(
         tmp_path / "nan1.csv", "NAN1", NAN1, value_presentation="Code"
@@ -577,7 +591,7 @@ def test_download_streams_to_file(client, tmp_path):
 
 @responses.activate
 def test_download_binary(client, tmp_path):
-    """A binary format (XLSX) is written untouched."""
+    """This function checks that a binary format (XLSX) is written untouched."""
     add_body(
         "data",
         b"PK\x03\x04binary",
@@ -592,7 +606,7 @@ def test_download_binary(client, tmp_path):
 
 @responses.activate
 def test_to_files(client, tmp_path):
-    """CSV, Excel and Parquet writers return the rows or the path."""
+    """This function checks that CSV, Excel and Parquet writers return the rows or the path."""
     for _ in range(3):
         add_json("data", "data_folk1a")
     assert client.to_csv(tmp_path / "f.csv", "FOLK1A", FOLK1A) == 4
@@ -607,7 +621,7 @@ def test_to_files(client, tmp_path):
 
 @responses.activate
 def test_unknown_table(client):
-    """``EXTRACT-NOTFOUND`` is a NotFoundError with the API's message."""
+    """This function checks that ``EXTRACT-NOTFOUND`` is a NotFoundError with the API's message."""
     add_json("tableinfo", "error_table", status=400)
     with pytest.raises(NotFoundError, match="Table does not exist: NOPE99") as info:
         client.tableinfo("NOPE99")
@@ -618,7 +632,7 @@ def test_unknown_table(client):
 
 @responses.activate
 def test_unknown_value(client):
-    """An unknown value names it."""
+    """This function checks that the error for an unknown value names it."""
     add_json("data", "error_value", status=400)
     with pytest.raises(NotFoundError, match="Can't find value: 999"):
         client.data("FOLK1A", {"OMRÅDE": "999", "Tid": "2024K1"})
@@ -626,7 +640,7 @@ def test_unknown_value(client):
 
 @responses.activate
 def test_over_the_cell_limit(client):
-    """``REQUEST-LIMIT`` is a CellLimitError suggesting BULK."""
+    """This function checks that ``REQUEST-LIMIT`` is a CellLimitError suggesting BULK."""
     add_json("data", "error_limit", status=400)
     with pytest.raises(CellLimitError, match="Use BULK"):
         client.data("FOLK1A", {"OMRÅDE": "*", "Tid": "*"})
@@ -634,7 +648,7 @@ def test_over_the_cell_limit(client):
 
 @responses.activate
 def test_required_variable(client):
-    """Another refusal is a DSTHTTPError carrying its code."""
+    """This function checks that another refusal is a DSTHTTPError carrying its code."""
     add_json("data", "error_elimination", status=400)
     with pytest.raises(
         DSTHTTPError, match="Values must be selected for variable: ENHED"
@@ -646,7 +660,7 @@ def test_required_variable(client):
 
 @responses.activate
 def test_error_that_is_not_json(client):
-    """A plain-text error keeps a short slice of the body."""
+    """This function checks that a plain-text error keeps a short slice of the body."""
     add_body("tables", b"Service   Unavailable", content_type="text/plain", status=503)
     for _ in range(4):
         add_body(
@@ -659,7 +673,7 @@ def test_error_that_is_not_json(client):
 
 @responses.activate
 def test_html_page_is_a_block(client):
-    """An HTML page instead of data is a BlockedError; no workaround."""
+    """This function checks that an HTML page instead of data is a BlockedError; no workaround."""
     add_body("subjects", b"<html>captcha</html>", content_type="text/html")
     with pytest.raises(BlockedError, match="HTML page"):
         client.subjects()
@@ -667,7 +681,7 @@ def test_html_page_is_a_block(client):
 
 @responses.activate
 def test_html_error_page_is_a_block(client):
-    """An HTML error page is a BlockedError too."""
+    """This function checks that an HTML error page is a BlockedError too."""
     add_body(
         "subjects", b"<html>forbidden</html>", content_type="text/html", status=403
     )
@@ -677,14 +691,14 @@ def test_html_error_page_is_a_block(client):
 
 @responses.activate
 def test_html_format_is_allowed(client):
-    """Asking for the HTML format gets HTML text."""
+    """This function checks that asking for the HTML format gets HTML text."""
     add_body("data", b"<table></table>", content_type="text/html; charset=utf-8")
     assert client.data_raw("FOLK1A", FOLK1A, fmt="HTML") == "<table></table>"
 
 
 @responses.activate
 def test_not_json(client):
-    """A success answer that is not JSON is a ValueError."""
+    """This function checks that a success answer that is not JSON is a ValueError."""
     add_body("subjects", b"nope", content_type="text/json")
     with pytest.raises(ValueError, match="not JSON"):
         client.subjects()
@@ -692,7 +706,7 @@ def test_not_json(client):
 
 @responses.activate
 def test_retries_then_succeeds(client, sleeps):
-    """A 503 is retried after a pause."""
+    """This function checks that a 503 is retried after a pause."""
     add_body("subjects", b"busy", content_type="text/plain", status=503)
     add_json("subjects", "subjects")
     assert client.subjects()[0].id == "1"
@@ -702,7 +716,7 @@ def test_retries_then_succeeds(client, sleeps):
 
 @responses.activate
 def test_retry_is_logged_as_a_post(client, caplog):
-    """The retry warning names the POST and the function."""
+    """This function checks that the retry warning names the POST and the function."""
     add_body("subjects", b"busy", content_type="text/plain", status=503)
     add_json("subjects", "subjects")
     with caplog.at_level("WARNING", logger="dst"):
@@ -712,7 +726,7 @@ def test_retry_is_logged_as_a_post(client, caplog):
 
 @responses.activate
 def test_download_error(client, tmp_path):
-    """A refused download raises before a file is written."""
+    """This function checks that a refused download raises before a file is written."""
     add_json("data", "error_table", status=400)
     with pytest.raises(NotFoundError, match="Table does not exist"):
         client.download(tmp_path / "x.csv", "NOPE99", NAN1)
@@ -721,7 +735,7 @@ def test_download_error(client, tmp_path):
 
 @responses.activate
 def test_requests_are_throttled(client, sleeps):
-    """Back-to-back requests wait about a second apart."""
+    """This function checks that back-to-back requests wait about a second apart."""
     add_json("subjects", "subjects")
     add_json("subjects", "subjects")
     client.subjects()
@@ -735,7 +749,7 @@ def test_requests_are_throttled(client, sleeps):
 
 @responses.activate
 def test_cache_is_off_by_default(client):
-    """Without a cache every call asks the API."""
+    """This function checks that without a cache every call asks the API."""
     add_json("subjects", "subjects")
     add_json("subjects", "subjects")
     client.subjects()
@@ -745,7 +759,7 @@ def test_cache_is_off_by_default(client):
 
 @responses.activate
 def test_cache_opt_in(tmp_path):
-    """With a folder, a repeated call is served from disk, per language."""
+    """This function checks that with a folder, a repeated call is served from disk, per language."""
     add_json("subjects", "subjects")
     add_json("subjects", "subjects")
     english = DSTClient(cache_dir=tmp_path)
@@ -762,7 +776,7 @@ def test_cache_opt_in(tmp_path):
 
 @responses.activate
 def test_download_is_never_cached(tmp_path):
-    """``download`` asks the API each time, even with a cache."""
+    """This function checks that ``download`` asks the API each time, even with a cache."""
     add_body("data", raw("bulk_nan1.csv"))
     add_body("data", raw("bulk_nan1.csv"))
     client = DSTClient(cache_dir=tmp_path / "cache")

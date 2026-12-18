@@ -1,4 +1,5 @@
-"""Typed models of the StatBank API's metadata answers.
+"""
+This module provides typed models of the StatBank API's metadata answers.
 
 The models are frozen dataclasses built from the decoded JSON of the
 ``subjects``, ``tables`` and ``tableinfo`` functions. The ``contacts`` of a
@@ -6,15 +7,16 @@ table (names, phone numbers and e-mail addresses of Statistics Denmark staff)
 are deliberately not kept.
 """
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-from dataclasses import dataclass
-from datetime import datetime
-from typing import Any
+from dataclasses import dataclass  # For the frozen models
+from datetime import datetime  # For the parsed ``updated`` timestamps
+from typing import Any  # For loose JSON types
 
 
 def api_datetime(text: Any) -> datetime | None:
-    """Parse the API's ``updated`` timestamps (``2026-11-10T08:00:00``).
+    """
+    This function parses the API's ``updated`` timestamps (``2026-11-10T08:00:00``).
 
     Args:
         text: The field's value, or ``None``.
@@ -33,7 +35,8 @@ def api_datetime(text: Any) -> datetime | None:
 
 @dataclass(frozen=True)
 class TableSummary:
-    """One table as the ``tables`` and ``subjects`` functions list it.
+    """
+    This class is one table as the ``tables`` and ``subjects`` functions list it.
 
     Attributes:
         id: The table code, for example ``FOLK1A``.
@@ -58,7 +61,8 @@ class TableSummary:
 
     @classmethod
     def from_dict(cls, item: dict[str, Any]) -> TableSummary:
-        """Build a summary from one decoded table object.
+        """
+        This method builds a summary from one decoded table object.
 
         Args:
             item: The object.
@@ -80,7 +84,8 @@ class TableSummary:
 
 @dataclass(frozen=True)
 class Subject:
-    """A node of the StatBank subject tree.
+    """
+    This class is a node of the StatBank subject tree.
 
     Attributes:
         id: The subject code (``"2"``, ``"3429"``).
@@ -102,7 +107,8 @@ class Subject:
 
     @classmethod
     def from_dict(cls, item: dict[str, Any]) -> Subject:
-        """Build a subject, and its children, from one decoded object.
+        """
+        This method builds a subject, and its children, from one decoded object.
 
         Args:
             item: The object.
@@ -122,7 +128,8 @@ class Subject:
 
 @dataclass(frozen=True)
 class Value:
-    """One value (category) of a variable.
+    """
+    This class is one value (category) of a variable.
 
     Attributes:
         id: The code sent in a data request (``101``, ``2024K1``).
@@ -135,7 +142,8 @@ class Value:
 
 @dataclass(frozen=True)
 class Variable:
-    """A variable of a table.
+    """
+    This class is a variable of a table.
 
     Attributes:
         id: The code used in data requests (``OMRÅDE``, ``Tid``); it may hold
@@ -157,7 +165,8 @@ class Variable:
 
     @classmethod
     def from_dict(cls, item: dict[str, Any]) -> Variable:
-        """Build a variable from one decoded ``tableinfo`` variable.
+        """
+        This method builds a variable from one decoded ``tableinfo`` variable.
 
         Args:
             item: The object.
@@ -178,7 +187,8 @@ class Variable:
         )
 
     def labels(self) -> dict[str, str]:
-        """Return the value codes mapped to their labels.
+        """
+        This method returns the value codes mapped to their labels.
 
         Returns:
             Code to label, in the table's order.
@@ -188,7 +198,8 @@ class Variable:
 
 @dataclass(frozen=True)
 class TableInfo:
-    """The metadata of a table (the ``tableinfo`` function).
+    """
+    This class is the metadata of a table (the ``tableinfo`` function).
 
     Attributes:
         id: The table code.
@@ -216,7 +227,8 @@ class TableInfo:
 
     @classmethod
     def from_dict(cls, item: dict[str, Any]) -> TableInfo:
-        """Build the metadata from the decoded ``tableinfo`` answer.
+        """
+        This method builds the metadata from the decoded ``tableinfo`` answer.
 
         Args:
             item: The answer.
@@ -248,11 +260,12 @@ class TableInfo:
 
     @property
     def time_variable(self) -> Variable | None:
-        """The table's time variable (``Tid``), if it has one."""
+        """This method returns the table's time variable (``Tid``), if it has one."""
         return next((v for v in self.variables if v.time), None)
 
     def variable(self, code: str) -> Variable:
-        """Look up a variable by its code, ignoring case.
+        """
+        This method looks up a variable by its code, ignoring case.
 
         Args:
             code: The variable code (``omrÅde`` finds ``OMRÅDE``).

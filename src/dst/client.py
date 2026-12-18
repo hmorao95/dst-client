@@ -1,4 +1,5 @@
-"""HTTP client for the Statistics Denmark StatBank API.
+"""
+This module provides the HTTP client for the Statistics Denmark StatBank API.
 
 The public entry point is :class:`DSTClient`. It wraps the four functions
 under ``https://api.statbank.dk/v1``: ``subjects`` (the subject tree),
@@ -8,37 +9,56 @@ objects. Every request is a POST with a JSON body, as the API documentation
 recommends.
 """
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-import json
-from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal, overload, override
+import json  # For the JSON request bodies and answers
+from pathlib import Path  # For the paths of written files
+from typing import (
+    TYPE_CHECKING,  # For the type-checking guard
+    Any,  # For loose JSON types
+    Literal,  # For the as_polars overloads
+    overload,  # For typing pandas and polars results apart
+    override,  # For marking overridden base-client methods
+)
 
-import pandas as pd
-from wrapkit.client import BaseClient
-from wrapkit.frames import as_polars as _to_polars
-from wrapkit.frames import empty_tidy, tidy_frame
-from wrapkit.http import RateLimit, RetryPolicy
-from wrapkit.io import write_frame
-from wrapkit.log import package_logger
+import pandas as pd  # For the frames the client returns
+from wrapkit.client import BaseClient  # For the shared HTTP client base
+from wrapkit.frames import as_polars as _to_polars  # For converting results to polars
+from wrapkit.frames import (
+    empty_tidy,  # For an empty tidy frame
+    tidy_frame,  # For the shared tidy shape
+)
+from wrapkit.http import (
+    RateLimit,  # For the API's rate limit
+    RetryPolicy,  # For the default retry policy
+)
+from wrapkit.io import write_frame  # For writing CSV files
+from wrapkit.log import package_logger  # For the package logger
 
 from dst.exceptions import (
-    BlockedError,
-    CellLimitError,
-    DSTError,
-    DSTHTTPError,
-    NotFoundError,
+    BlockedError,  # For refusing HTML pages
+    CellLimitError,  # For selections over the cell limit
+    DSTError,  # For the package's base error
+    DSTHTTPError,  # For other refusals
+    NotFoundError,  # For unknown tables, variables and values
 )
-from dst.models import Subject, TableInfo, TableSummary
-from dst.parsing import parse_bulk, parse_jsonstat
-from dst.periods import period_starts
+from dst.models import Subject, TableInfo, TableSummary  # For the metadata models
+from dst.parsing import (
+    parse_bulk,  # For parsing BULK answers
+    parse_jsonstat,  # For parsing JSON-stat answers
+)
+from dst.periods import period_starts  # For dating the periods
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Iterator, Mapping
+    from collections.abc import (
+        Iterable,  # For annotating code and subject iterables
+        Iterator,  # For annotating the subject walk
+        Mapping,  # For annotating variable mappings
+    )
 
-    import polars as pl
-    import requests
-    from wrapkit.cache import CacheDir
+    import polars as pl  # For annotating polars results
+    import requests  # For annotating the session and responses
+    from wrapkit.cache import CacheDir  # For annotating the cache folder option
 
 DEFAULT_BASE_URL = "https://api.statbank.dk/v1"
 # Streamed BULK answers of large tables take a while to arrive.
@@ -110,7 +130,8 @@ _HEADERS = {"Content-Type": "application/json; charset=utf-8"}
 
 
 class DSTClient(BaseClient):
-    """A thin, typed wrapper over the Statistics Denmark StatBank API.
+    """
+    This class is a thin, typed wrapper over the Statistics Denmark StatBank API.
 
     Example:
         >>> client = DSTClient()
@@ -148,7 +169,8 @@ class DSTClient(BaseClient):
         cache_dir: CacheDir = None,
         cache_ttl: float = DEFAULT_CACHE_TTL,
     ) -> None:
-        """Configure the client.
+        """
+        This method configures the client.
 
         Args:
             base_url: Root URL of the API, version included.
@@ -194,7 +216,8 @@ class DSTClient(BaseClient):
 
     @override
     def _repr_fields(self) -> dict[str, object]:
-        """Show the language and the timeout in ``repr``.
+        """
+        This method shows the language and the timeout in ``repr``.
 
         Returns:
             ``lang``, then BaseClient's fields (``timeout``).
@@ -211,7 +234,8 @@ class DSTClient(BaseClient):
         pairs: list[tuple[str, Any]],
         body: object = None,
     ) -> None:
-        """Log a request at DEBUG with its JSON body (the API is keyless).
+        """
+        This method logs a request at DEBUG with its JSON body (the API is keyless).
 
         Args:
             method: The HTTP method.
@@ -225,7 +249,8 @@ class DSTClient(BaseClient):
 
     @override
     def _check(self, resp: requests.Response, label: str) -> None:
-        """Turn an error answer or an HTML page into the package's exception.
+        """
+        This method turns an error answer or an HTML page into the package's exception.
 
         Args:
             resp: The answer.
@@ -245,7 +270,8 @@ class DSTClient(BaseClient):
     def _post(
         self, function: str, body: dict[str, Any], *, stream: bool = False
     ) -> requests.Response:
-        """Send one POST request and check its answer.
+        """
+        This method sends one POST request and checks its answer.
 
         The body is sent as UTF-8 JSON with the Danish letters unescaped. An
         answer that is not streamed goes through the cache, if the client has
@@ -279,7 +305,8 @@ class DSTClient(BaseClient):
         )
 
     def _text(self, function: str, body: dict[str, Any]) -> str:
-        """Send a request (or read the cache) and return the answer's text.
+        """
+        This method sends a request (or reads the cache) and returns the answer's text.
 
         Args:
             function: The API function.
@@ -294,7 +321,8 @@ class DSTClient(BaseClient):
         return self._post(function, body).text.lstrip("﻿")
 
     def _json(self, function: str, body: dict[str, Any]) -> Any:
-        """Send a request (or read the cache) and decode the JSON answer.
+        """
+        This method sends a request (or reads the cache) and decodes the JSON answer.
 
         Args:
             function: The API function.
@@ -323,7 +351,8 @@ class DSTClient(BaseClient):
         include_tables: bool = False,
         omit_inactive: bool = False,
     ) -> list[Subject]:
-        """Fetch the subject tree (the ``subjects`` function).
+        """
+        This method fetches the subject tree (the ``subjects`` function).
 
         Args:
             subjects: Subject codes to start from (``"2"``, ``["2", "3"]``, or
@@ -352,7 +381,8 @@ class DSTClient(BaseClient):
         recursive: bool = False,
         omit_inactive: bool = False,
     ) -> pd.DataFrame:
-        """Fetch the subject tree as a flat DataFrame, parents before children.
+        """
+        This method fetches the subject tree as a flat DataFrame, parents before children.
 
         Args:
             subjects: Subject codes to start from (see :meth:`subjects`).
@@ -388,7 +418,8 @@ class DSTClient(BaseClient):
         past_days: int | None = None,
         include_inactive: bool = False,
     ) -> list[TableSummary]:
-        """Fetch the list of tables (the ``tables`` function) as models.
+        """
+        This method fetches the list of tables (the ``tables`` function) as models.
 
         Args:
             subjects: Only the tables under these subject codes.
@@ -424,7 +455,8 @@ class DSTClient(BaseClient):
         past_days: int | None = None,
         include_inactive: bool = False,
     ) -> pd.DataFrame:
-        """List tables as a DataFrame, optionally searched and filtered.
+        """
+        This method lists tables as a DataFrame, optionally searched and filtered.
 
         The API has no text search: ``search`` filters the list here, so one
         request is sent whatever it holds.
@@ -480,7 +512,8 @@ class DSTClient(BaseClient):
     # -- table metadata ----------------------------------------------------
 
     def tableinfo(self, table: str) -> TableInfo:
-        """Fetch a table's metadata: its variables and their values.
+        """
+        This method fetches a table's metadata: its variables and their values.
 
         The answer is kept for the life of the client, so asking again (or a
         ``bulk=True`` :meth:`data` call, which needs the labels) sends no
@@ -506,7 +539,8 @@ class DSTClient(BaseClient):
         return self._info[table_id]
 
     def variables(self, table: str) -> pd.DataFrame:
-        """List a table's variables.
+        """
+        This method lists a table's variables.
 
         Args:
             table: The table code.
@@ -534,7 +568,8 @@ class DSTClient(BaseClient):
         return frame.astype({"id": "string", "text": "string", "map": "string"})
 
     def values(self, table: str, variable: str) -> pd.DataFrame:
-        """List the values of one variable of a table.
+        """
+        This method lists the values of one variable of a table.
 
         Args:
             table: The table code.
@@ -596,7 +631,8 @@ class DSTClient(BaseClient):
         labels: bool = True,
         as_polars: bool = False,
     ) -> pd.DataFrame | pl.DataFrame:
-        """Fetch data from a table as a tidy DataFrame.
+        """
+        This method fetches data from a table as a tidy DataFrame.
 
         By default one ``JSONSTAT`` request: it carries the codes and labels
         of every variable, and is limited to :data:`CELL_LIMIT` cells. A
@@ -657,7 +693,8 @@ class DSTClient(BaseClient):
     def _jsonstat_long(
         self, table_id: str, selection: list[tuple[str, list[str]]]
     ) -> tuple[pd.DataFrame, list[tuple[str, dict[str, str]]]]:
-        """Fetch a selection as JSON-stat and flatten it.
+        """
+        This method fetches a selection as JSON-stat and flattens it.
 
         Args:
             table_id: The table code.
@@ -691,7 +728,8 @@ class DSTClient(BaseClient):
     def _bulk_long(
         self, table_id: str, selection: list[tuple[str, list[str]]]
     ) -> tuple[pd.DataFrame, list[tuple[str, dict[str, str]]]]:
-        """Fetch a selection in the streamed BULK format and flatten it.
+        """
+        This method fetches a selection in the streamed BULK format and flattens it.
 
         Args:
             table_id: The table code.
@@ -744,7 +782,8 @@ class DSTClient(BaseClient):
         value_presentation: str | None = None,
         time_order: str | None = None,
     ) -> str:
-        """Fetch data in one of the API's text formats, unparsed.
+        """
+        This method fetches data in one of the API's text formats, unparsed.
 
         Args:
             table: The table code.
@@ -784,7 +823,8 @@ class DSTClient(BaseClient):
         value_presentation: str | None = None,
         time_order: str | None = None,
     ) -> Path:
-        """Stream data in any of the API's formats straight to a file.
+        """
+        This method streams data in any of the API's formats straight to a file.
 
         Meant for large pulls: with ``BULK`` (the default) the answer is
         written as it arrives, with no cell limit and nothing held in memory.
@@ -834,7 +874,8 @@ class DSTClient(BaseClient):
         bulk: bool = False,
         wide: bool = False,
     ) -> int:
-        """Fetch data and write the tidy frame to a CSV file.
+        """
+        This method fetches data and writes the tidy frame to a CSV file.
 
         Args:
             path: Destination CSV path.
@@ -860,7 +901,8 @@ class DSTClient(BaseClient):
         bulk: bool = False,
         wide: bool = False,
     ) -> int:
-        """Fetch data and write it to an Excel workbook (sheet ``data``).
+        """
+        This method fetches data and writes it to an Excel workbook (sheet ``data``).
 
         Args:
             path: Destination ``.xlsx`` path.
@@ -886,7 +928,8 @@ class DSTClient(BaseClient):
         bulk: bool = False,
         wide: bool = False,
     ) -> Path:
-        """Fetch data and write it to a Parquet file.
+        """
+        This method fetches data and writes it to a Parquet file.
 
         Args:
             path: Destination ``.parquet`` path.
@@ -910,7 +953,8 @@ class DSTClient(BaseClient):
 
 
 def _raise_for_error(response: requests.Response) -> None:
-    """Turn a non-success answer into the package's exception.
+    """
+    This function turns a non-success answer into the package's exception.
 
     The API answers a refused request with HTTP 400 and a JSON body
     ``{"errorTypeCode": ..., "message": ...}`` (the same text is in a
@@ -945,7 +989,8 @@ def _raise_for_error(response: requests.Response) -> None:
 
 
 def _refuse_html(response: requests.Response) -> None:
-    """Raise when an answer is an HTML page rather than the API's data.
+    """
+    This function raises when an answer is an HTML page rather than the API's data.
 
     The API itself never answers in HTML unless the ``HTML`` formats are
     asked for; a page is a bot challenge, a maintenance notice or a proxy
@@ -974,7 +1019,8 @@ def _refuse_html(response: requests.Response) -> None:
 
 
 def _as_list(payload: Any) -> list[dict[str, Any]]:
-    """Check that a success payload is a list of objects.
+    """
+    This function checks that a success payload is a list of objects.
 
     Args:
         payload: The decoded JSON.
@@ -994,7 +1040,8 @@ def _as_list(payload: Any) -> list[dict[str, Any]]:
 def _walk(
     nodes: Iterable[Subject], parent: str | None, level: int
 ) -> Iterator[tuple[Subject, str | None, int]]:
-    """Walk a subject tree depth-first, parents before children.
+    """
+    This function walks a subject tree depth-first, parents before children.
 
     Args:
         nodes: The subjects at this level.
@@ -1010,7 +1057,8 @@ def _walk(
 
 
 def _codes(values: str | Iterable[str]) -> list[str]:
-    """Turn a code argument into a list of distinct codes.
+    """
+    This function turns a code argument into a list of distinct codes.
 
     Args:
         values: One code, a comma-separated string, or an iterable of codes.
@@ -1030,7 +1078,8 @@ def _codes(values: str | Iterable[str]) -> list[str]:
 
 
 def _table_id(table: str) -> str:
-    """Validate a table code.
+    """
+    This function validates a table code.
 
     Args:
         table: The code, any case.
@@ -1049,7 +1098,8 @@ def _table_id(table: str) -> str:
 
 
 def _format(fmt: str) -> str:
-    """Validate a data format.
+    """
+    This function validates a data format.
 
     Args:
         fmt: The format, any case.
@@ -1068,7 +1118,8 @@ def _format(fmt: str) -> str:
 
 
 def split_values(text: str) -> list[str]:
-    """Split a comma-separated selection, keeping commas inside brackets.
+    """
+    This function splits a comma-separated selection, keeping commas inside brackets.
 
     ``"000,101"`` is two codes; ``"sum(0-4,5-9)"`` (a sum whose parts are
     separated by commas) is one expression.
@@ -1097,7 +1148,8 @@ def split_values(text: str) -> list[str]:
 
 
 def _selection(variables: Mapping[str, Any] | None) -> list[tuple[str, list[str]]]:
-    """Normalise a ``variables`` argument.
+    """
+    This function normalises a ``variables`` argument.
 
     Args:
         variables: Variable code to a value, a comma-separated string or an
@@ -1129,7 +1181,8 @@ def _data_body(
     fmt: str,
     **options: str | None,
 ) -> dict[str, Any]:
-    """Build the JSON body of a ``data`` request.
+    """
+    This function builds the JSON body of a ``data`` request.
 
     Args:
         table_id: The table code.
@@ -1153,7 +1206,8 @@ def _data_body(
 def _tidy(
     long: pd.DataFrame, dims: list[tuple[str, dict[str, str]]], *, labels: bool
 ) -> pd.DataFrame:
-    """Put a long frame into the tidy shape.
+    """
+    This function puts a long frame into the tidy shape.
 
     Args:
         long: Variable codes, ``period``, ``value``, ``unit`` and ``status``.
@@ -1196,7 +1250,8 @@ def _tidy(
 def _to_wide(
     frame: pd.DataFrame, dims: list[tuple[str, dict[str, str]]]
 ) -> pd.DataFrame:
-    """Pivot a tidy frame to ``date`` and ``period`` plus one column per series.
+    """
+    This function pivots a tidy frame to ``date`` and ``period`` plus one column per series.
 
     Args:
         frame: A tidy frame from :func:`_tidy`.

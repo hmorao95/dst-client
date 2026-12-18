@@ -1,4 +1,5 @@
-"""StatBank time codes and the dates they start on.
+"""
+This module maps StatBank time codes to the dates they start on.
 
 The time variable (``Tid``) of a StatBank table uses codes such as ``2024``
 (year), ``2024K1`` (quarter, *kvartal*), ``2024H1`` (half-year), ``2024M01``
@@ -6,16 +7,19 @@ The time variable (``Tid``) of a StatBank table uses codes such as ``2024``
 spell quarters ``2024Q1``, which is accepted too.
 """
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-import re
-from datetime import date
-from typing import TYPE_CHECKING
+import re  # For the time-code patterns
+from datetime import date  # For the first day of each period
+from typing import TYPE_CHECKING  # For the type-checking guard
 
-import pandas as pd
+import pandas as pd  # For timestamps and date series
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
+    from collections.abc import (
+        Callable,  # For annotating the date rules
+        Iterable,  # For annotating the code iterables
+    )
 
 __all__ = ["period_start", "period_starts"]
 
@@ -47,7 +51,8 @@ _RULES: tuple[tuple[re.Pattern[str], Callable[[re.Match[str]], date]], ...] = (
 
 
 def period_start(code: str) -> pd.Timestamp | None:
-    """Return the first day of a StatBank time code.
+    """
+    This function returns the first day of a StatBank time code.
 
     Args:
         code: A time code: ``2024``, ``2024K1`` (or ``2024Q1``), ``2024H2``,
@@ -69,7 +74,8 @@ def period_start(code: str) -> pd.Timestamp | None:
 
 
 def period_starts(codes: Iterable[str]) -> pd.Series:
-    """Return the first day of each time code.
+    """
+    This function returns the first day of each time code.
 
     Args:
         codes: Time codes (see :func:`period_start`).
