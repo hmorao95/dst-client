@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Require wrapkit 0.8 (`wrapkit>=0.8,<0.9`).
 - `DSTClient` is now built on wrapkit's `BaseClient` (`wrapkit.client`), which
   supplies the session handling, the User-Agent, the throttle, the retries and
   the cache; the hand-written POST adapter is gone. This needs wrapkit 0.7
