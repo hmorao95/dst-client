@@ -13,6 +13,10 @@ with a source reference; this corresponds to Creative Commons Attribution 4.0
 (CC BY 4.0). See <https://www.dst.dk/en/Statistik/brug-statistikken/kildeangivelse>
 and <https://www.dst.dk/en/Statistik/hjaelp-til-statistikbanken/api>.
 
+The files that were cut or shortened (see "Changes" below) are processed data,
+so they carry the credit Statistics Denmark asks for in that case: "Source: Own
+calculations based on data from Statistics Denmark".
+
 Changes:
 
 - `subjects_tree_2.json`: each level of the tree was cut to its first two

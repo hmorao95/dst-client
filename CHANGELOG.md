@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The README and the test-fixture notice give Statistics Denmark's wording
+  for processed data: "Own calculations based on data from Statistics
+  Denmark".
+
 ## [0.2.0] - 2026-12-18
 
 ### Changed

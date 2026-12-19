@@ -327,7 +327,9 @@ JSON-stat `source` of DNVALD, the daily exchange rates, is Danmarks
 Nationalbank); credit that source too.
 
 For example: "Source: Statistics Denmark, StatBank table FOLK1A,
-https://www.statbank.dk/FOLK1A". The package ships no data; the test fixtures
+https://www.statbank.dk/FOLK1A". If you process the data, say so, as
+Statistics Denmark asks, for example: "Source: Own calculations based on data
+from Statistics Denmark". The package ships no data; the test fixtures
 are a few trimmed answers of the API (credited in `tests/fixtures/NOTICE.md`),
 kept for the tests and left out of the published package. Not affiliated with
 or endorsed by Statistics Denmark.
