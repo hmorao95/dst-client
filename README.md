@@ -1,8 +1,12 @@
 # dst-client
+*This project is independent and not affiliated with or endorsed by Statistics Denmark.*
+*It was built to make research data extraction from Statistics Denmark less burdensome and more reproducible: every request is rate-limited, logged and recorded with its provenance.*
 
 [![Tests](https://github.com/hmorao95/dst-client/actions/workflows/ci.yml/badge.svg)](https://github.com/hmorao95/dst-client/actions/workflows/ci.yml)
 [![Docs](https://github.com/hmorao95/dst-client/actions/workflows/docs.yml/badge.svg)](https://github.com/hmorao95/dst-client/actions/workflows/docs.yml)
 [![PyPI](https://img.shields.io/pypi/v/dst-client.svg)](https://pypi.org/project/dst-client/)
+[![Downloads](https://static.pepy.tech/badge/dst-client/month)](https://pepy.tech/projects/dst-client)
+[![GitHub release](https://img.shields.io/github/v/release/hmorao95/dst-client)](https://github.com/hmorao95/dst-client/releases)
 [![Python](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/downloads/)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
