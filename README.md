@@ -227,7 +227,7 @@ Parquet or JSON by extension; a bare file name is written under `outputs/`).
 dst subjects
 dst subjects 2 --recursive
 dst tables --search "population quarter"
-dst tables 3 --past-days 7 --out economy.xlsx
+dst tables 3,4 --past-days 7 --out economy.xlsx
 
 # A table's metadata, variables and the values of one
 dst info FOLK1A

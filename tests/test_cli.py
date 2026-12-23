@@ -75,6 +75,16 @@ def test_subjects_recursive_from_ids():
 
 
 @responses.activate
+@pytest.mark.parametrize("codes", [["3,4"], ["3", "4"], ["3,", "4"]])
+@pytest.mark.parametrize("command", ["subjects", "tables"])
+def test_subject_codes_by_comma_or_space(command, codes):
+    """This function checks that ``3,4`` and ``3 4`` both send two subject codes."""
+    add_json(command, "subjects" if command == "subjects" else "tables_subject_3")
+    main([command, *codes])
+    assert sent()["subjects"] == ["3", "4"]
+
+
+@responses.activate
 def test_tables_search_and_days():
     """This function checks that ``--search`` stays text; ``--past-days`` must be whole."""
     add_json("tables", "tables_subject_3")
