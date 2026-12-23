@@ -229,7 +229,8 @@ class DSTCLI:
         This method lists the subject tree (``dst subjects [IDS...]``).
 
         Args:
-            *ids: Subject codes to start from; the top level when none.
+            *ids: Subject codes to start from, separated by spaces or commas;
+                the top level when none.
             recursive: Include every level below.
             omit_inactive: Leave out subjects that are no longer updated.
             out: Write to this file instead of printing CSV.
@@ -238,7 +239,9 @@ class DSTCLI:
             The subjects (id, description, parent, level, active,
             has_subjects) as CSV text, or a status line.
         """
-        wanted = _flatten(ids) or None
+        # One comma-separated text: the client splits it into codes, while it
+        # takes each item of a list as one code.
+        wanted = ",".join(_flatten(ids)) if ids else None
         with self._client() as client:
             frame = client.subjects_frame(
                 wanted, recursive=recursive, omit_inactive=omit_inactive
@@ -257,7 +260,8 @@ class DSTCLI:
         This method lists tables (``dst tables [SUBJECTS...]``), searched or filtered.
 
         Args:
-            *subjects: Only tables under these subject codes.
+            *subjects: Only tables under these subject codes, separated by
+                spaces or commas.
             search: Keep tables whose code or title holds every word.
             past_days: Only tables updated in the last N days.
             include_inactive: Also list tables no longer updated.
@@ -266,7 +270,8 @@ class DSTCLI:
         Returns:
             The tables as CSV text, or a status line.
         """
-        wanted = _flatten(subjects) or None
+        # One comma-separated text, as in ``subjects``.
+        wanted = ",".join(_flatten(subjects)) if subjects else None
         days = None if past_days is None else _whole(past_days, "past-days")
         with self._client() as client:
             frame = client.tables(

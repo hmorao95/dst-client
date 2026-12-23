@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `dst tables 3,4` and `dst subjects 3,4` failed with HTTP 400, because the CLI
+  sent the two subject codes as one (`3,4`). They now ask for both subjects, as
+  `dst tables 3 4` and `client.tables("3,4")` already did.
+
 ### Changed
 
 - Require wrapkit 0.11 (`wrapkit>=0.11,<0.12`). Nothing changes for users of this package: 0.11 adds a shared update engine (`wrapkit.incremental.update_frame`) that a later release may use.
