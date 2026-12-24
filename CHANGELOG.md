@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-24
+
 ### Fixed
 
 - `dst tables 3,4` and `dst subjects 3,4` failed with HTTP 400, because the CLI
@@ -106,6 +108,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Network-free test suite on trimmed real answers, one opt-in live smoke test,
   Sphinx docs, CI, docs and release-triggered publish workflows.
 
-[Unreleased]: https://github.com/hmorao95/dst-client/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/hmorao95/dst-client/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/hmorao95/dst-client/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/hmorao95/dst-client/compare/637ec28842bf...v0.2.0
 [0.1.0]: https://github.com/hmorao95/dst-client/tree/637ec28842bf

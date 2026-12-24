@@ -312,7 +312,7 @@ In a clone, `uv sync` uses Python 3.12, set in `.python-version`.
 
 If you use this package, please cite it (see CITATION.cff):
 
-> Morão, H. (2026). *dst-client* (version 0.2.0). https://github.com/hmorao95/dst-client
+> Morão, H. (2026). *dst-client* (version 0.2.1). https://github.com/hmorao95/dst-client
 
 Please also credit the underlying data source, Statistics Denmark.
 
