@@ -1446,8 +1446,8 @@ def _to_wide(
             .sort_values("date")
             .reset_index(drop=True)
         )
-    names = [frame[code].astype(str) for code in codes]
-    keyed = frame.assign(_series=names[0].str.cat(names[1:], sep="."))
+    names = frame[codes].astype(str)
+    keyed = frame.assign(_series=names[codes[0]].str.cat(names[codes[1:]], sep="."))
     # Each (date, period, series) is one cell, so unstack needs no aggregation
     # and, unlike pivot_table(dropna=False), adds no date/period combinations.
     # fill_value is for the cells without a row; pandas-stubs leaves out floats.
