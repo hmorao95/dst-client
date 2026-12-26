@@ -162,7 +162,8 @@ the value); above it the API refuses with `REQUEST-LIMIT`, raised as
   ones before sending anything;
 - a combination the API leaves out of a BULK answer means 0. The long table has
   no row for it; `wide=True` fills in the 0, so that `NaN` is a missing value, as
-  without `bulk`;
+  without `bulk`. This is Statistics Denmark's rule: nothing in the answer tells
+  a 0 from a combination that cannot occur;
 - sums and percentages are not available.
 
 `data(..., bulk=True)` asks for codes only and takes the labels from one
