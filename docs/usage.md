@@ -109,10 +109,13 @@ in the answer. It is still in the table, with two exceptions:
 
 - Values chosen by an expression (`"*K1"`, a range, `"(-n+12)"`) are those of the
   answer, since only the API can read the expression: a period that is 0 in every
-  series is not added. Choose the values by code or `"*"` to have them all.
+  series is not added, and no warning can say so. Choose the values by code or
+  `"*"` to have them all.
 - A table that would be over 1,000,000 cells, most of them often empty, holds only
   the series and periods that have a row in the answer. A warning in the log
-  counts the others.
+  counts the others (the log is silent until you attach a handler, see "Logging"
+  below). A table that grows past the limit therefore loses the columns that are 0
+  throughout.
 
 `download()` streams any format to a file without holding it in memory.
 
@@ -209,7 +212,8 @@ goes to the log. Output piped or redirected on Windows is written as UTF-8.
 
 The library logs to the `dst` logger and stays silent until you attach a
 handler: each request (its JSON body, HTTP status and time) and cache hits at
-`DEBUG`, one summary per fetch, export or download at `INFO`.
+`DEBUG`, one summary per fetch, export or download at `INFO`, and what a wide
+`BULK` table leaves out at `WARNING`.
 
 ```python
 import logging

@@ -36,7 +36,7 @@ Layout:
     distribution's version (wrapkit's `BaseClient`).
 - `tests/`: network-mocked pytest suite; `tests/fixtures/` holds trimmed real
   answers recorded on 2026-12-11 (see its `NOTICE.md`). `tests/test_live.py`
-  is the one live smoke test, deselected unless `-m live`.
+  holds the two live tests, deselected unless `-m live`.
 - `docs/`: the Sphinx site (built in CI, published to GitHub Pages).
 - `examples/`: runnable examples (they call the live API).
 
@@ -102,7 +102,7 @@ uv run --group docs sphinx-build -W --keep-going -b html docs docs/_build/html  
 ```
 
 `uv run pytest` also enforces test coverage >= 95% (`fail_under` in
-`[tool.coverage.report]`) and deselects the live test. The docs build runs in
+`[tool.coverage.report]`) and deselects the live tests. The docs build runs in
 its own workflow (`.github/workflows/docs.yml`). `docs/usage.md` mirrors the
 README from "Usage" to "Errors" (with `###` headings raised to `##`): keep them
 in step when a feature changes.
@@ -207,7 +207,8 @@ POST).
   but cannot eliminate a variable (an omitted one gives `EXTRACT-NOTALLOWED`
   "Values must be selected for variable: X"), drop combinations whose value is
   0 (the documentation: `suppressedDataValue` is the value of the rows left
-  out), do not keep the request's row order and do not compute sums or
+  out; not every zero is left out, since the recorded NAN1 answer has a row with
+  `0.0`), do not keep the request's row order and do not compute sums or
   percentages. `data(bulk=True, wide=True)` fills in the zeros
   (`_add_left_out`, `_to_wide`). Within the cell limit the table has every
   combination asked for; above it, only the series and periods that have a row,
