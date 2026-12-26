@@ -868,7 +868,7 @@ class DSTClient(BaseClient):
             The path written.
 
         Raises:
-            ValueError: If the answer is empty.
+            ValueError: If the answer is empty or shorter than announced.
             OSError: If the file cannot be written.
         """  # ruff: ignore[extraneous-docstring-exception] - OSError comes from open
         target = Path(path)
@@ -895,8 +895,12 @@ class DSTClient(BaseClient):
                         size += len(chunk)
             finally:
                 response.close()
-            if not size:
-                msg = f"StatBank sent an empty answer; {target} was not written."
+            expected = _least_size(response)
+            if size < expected:
+                msg = (
+                    f"StatBank's answer has {size} bytes instead of at least "
+                    f"{expected}; {target} was not written."
+                )
                 raise ValueError(msg)
             whole.replace(target)
         _log.info("Wrote %d bytes to %s", size, target)
@@ -1025,6 +1029,26 @@ def _raise_for_error(response: requests.Response) -> None:
     elif code == "REQUEST-LIMIT":
         error = CellLimitError
     raise error(response.status_code, response.url, detail, code)
+
+
+def _least_size(response: requests.Response) -> int:
+    """
+    This function returns the fewest bytes a complete answer can have.
+
+    urllib3 raises when a body stops before its ``Content-Length`` only from
+    version 2 on.
+
+    Args:
+        response: The answer.
+
+    Returns:
+        The announced length, or 1 when there is none or it is that of the
+        compressed body.
+    """
+    announced = response.headers.get("Content-Length", "")
+    if "Content-Encoding" in response.headers or not announced.isdigit():
+        return 1
+    return max(int(announced), 1)
 
 
 def _refuse_html(response: requests.Response) -> None:
@@ -1394,7 +1418,9 @@ def _tidy(
 
 
 def _to_wide(
-    frame: pd.DataFrame, dims: list[tuple[str, dict[str, str]]], left_out: float
+    frame: pd.DataFrame,
+    dims: list[tuple[str, dict[str, str]]],
+    left_out: float = math.nan,
 ) -> pd.DataFrame:
     """
     This function pivots a tidy frame to ``date`` and ``period`` plus one column per series.

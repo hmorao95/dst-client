@@ -27,10 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `download()` and `dst download` keep the earlier file until the new one is
   complete. They emptied it before the answer arrived, so a connection that
   dropped on the way left a cut or empty file under its name, along with the
-  error. An answer without any content is now an error too. **Fetch again a file
+  error. An empty answer, or one shorter than announced, is now an error too
+  (with urllib3 before version 2 a cut answer could pass without one). **Fetch again a file
   whose download ended with an error**, in every version so far. Such a file is
-  empty, or stops early, often in the middle of a line. A download that ended
-  without an error is complete.
+  empty, or stops early, often in the middle of a line.
 - A variable given twice on the command line, such as `dst data FOLK1A
   OMRÅDE=000 OMRÅDE=101 ...`, is an error that shows how to write it
   (`OMRÅDE=000,101`). Only the last values were asked for, without a message.

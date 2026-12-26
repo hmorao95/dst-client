@@ -3,6 +3,7 @@
 from __future__ import annotations  # For postponed evaluation of annotations
 
 import base64  # For decoding cached answers
+import gzip  # For a compressed answer
 import itertools  # For the cells of a made-up table
 import json  # For reading the cache file and request bodies
 
@@ -792,6 +793,10 @@ def folder(tmp_path):
     return empty
 
 
+# What a cut answer raises: the second with urllib3 before version 2.
+CUT = (requests.RequestException, ValueError)
+
+
 def serve_cut_answer() -> None:
     """This function serves a data answer whose body stops before its announced end."""
     responses.add(
@@ -809,7 +814,7 @@ def test_download_that_breaks_off_keeps_the_earlier_file(client, folder):
     target = folder / "nan1.csv"
     target.write_bytes(b"earlier")
     serve_cut_answer()
-    with pytest.raises(requests.RequestException):
+    with pytest.raises(CUT):
         client.download(target, "NAN1", NAN1)
     assert target.read_bytes() == b"earlier"
     assert list(folder.iterdir()) == [target]
@@ -819,7 +824,7 @@ def test_download_that_breaks_off_keeps_the_earlier_file(client, folder):
 def test_download_that_breaks_off_leaves_no_file(client, folder):
     """This function checks that a cut answer writes no file when there was none."""
     serve_cut_answer()
-    with pytest.raises(requests.RequestException):
+    with pytest.raises(CUT):
         client.download(folder / "nan1.csv", "NAN1", NAN1)
     assert list(folder.iterdir()) == []
 
@@ -836,14 +841,35 @@ def test_download_replaces_the_earlier_file(client, folder):
 
 
 @responses.activate
-def test_download_refuses_an_empty_answer(client, tmp_path):
-    """This function checks that an answer without a byte does not replace a file."""
-    target = tmp_path / "nan1.csv"
+def test_download_refuses_a_short_answer(client, folder, monkeypatch):
+    """This function checks that an empty answer, or a cut one that raises nothing, does not replace a file."""
+    target = folder / "nan1.csv"
     target.write_bytes(b"earlier")
     add_body("data", b"")
-    with pytest.raises(ValueError, match="empty answer"):
+    with pytest.raises(ValueError, match="0 bytes instead of at least 1;"):
+        client.download(target, "NAN1", NAN1)
+    # urllib3 before version 2 ends a cut body without an error.
+    serve_cut_answer()
+    monkeypatch.setattr(
+        requests.Response, "iter_content", lambda self, chunk_size: iter([b"cut"])
+    )
+    with pytest.raises(ValueError, match="3 bytes instead of at least 4129;"):
         client.download(target, "NAN1", NAN1)
     assert target.read_bytes() == b"earlier"
+
+
+@responses.activate
+def test_download_of_a_compressed_answer(client, folder):
+    """This function checks that the length of a compressed body is not compared with the text's."""
+    packed = gzip.compress(b"x" * 10, mtime=0)  # longer than the ten bytes
+    responses.add(
+        responses.POST,
+        f"{BASE}/data",
+        body=packed,
+        headers={"Content-Encoding": "gzip", "Content-Length": str(len(packed))},
+    )
+    path = client.download(folder / "x.txt", "NAN1", NAN1)
+    assert path.read_bytes() == b"x" * 10
 
 
 @responses.activate
