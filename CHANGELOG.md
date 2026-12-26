@@ -28,7 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   complete. They emptied it before the answer arrived, so a connection that
   dropped on the way left a cut or empty file under its name, along with the
   error. An empty answer, or one shorter than announced, is now an error too
-  (with urllib3 before version 2 a cut answer could pass without one). **Fetch again a file
+  (with urllib3 before version 2 a cut answer could pass without one). The new
+  file is first written in a folder beside the destination, so you need the right
+  to add files there, not only to change them. **Fetch again a file
   whose download ended with an error**, in every version so far. Such a file is
   empty, or stops early, often in the middle of a line.
 - A variable given twice on the command line, such as `dst data FOLK1A

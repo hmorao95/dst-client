@@ -13,7 +13,9 @@ from __future__ import annotations  # For postponed evaluation of annotations
 
 import json  # For the JSON request bodies and answers
 import math  # For missing values and the number of cells
-import tempfile  # For the folder a download is written in
+import os  # For telling Windows apart
+import secrets  # For the name of the folder a download is written in
+import shutil  # For removing that folder
 from pathlib import Path  # For the paths of written files
 from typing import (
     TYPE_CHECKING,  # For the type-checking guard
@@ -870,7 +872,7 @@ class DSTClient(BaseClient):
         Raises:
             ValueError: If the answer is empty or shorter than announced.
             OSError: If the file cannot be written.
-        """  # ruff: ignore[extraneous-docstring-exception] - OSError comes from open
+        """  # ruff: ignore[extraneous-docstring-exception] - raised by open, mkdir and _save_answer
         target = Path(path)
         if target.exists():
             # A folder, or a file that is locked or read-only, is refused now
@@ -884,27 +886,51 @@ class DSTClient(BaseClient):
             valuePresentation=value_presentation,
             timeOrder=time_order,
         )
-        with tempfile.TemporaryDirectory(prefix=".dst-", dir=target.parent) as folder:
-            whole = Path(folder) / target.name
-            response = self._post("data", body, stream=True)
-            size = 0
-            try:
-                with whole.open("wb") as stream:
-                    for chunk in response.iter_content(chunk_size=1 << 16):
-                        stream.write(chunk)
-                        size += len(chunk)
-            finally:
-                response.close()
-            expected = _least_size(response)
-            if size < expected:
-                msg = (
-                    f"StatBank's answer has {size} bytes instead of at least "
-                    f"{expected}; {target} was not written."
-                )
-                raise ValueError(msg)
+        # Not tempfile: on Windows its folder is private, and so is a file moved
+        # out of it; where no file may be added, it tries names without end.
+        folder = target.with_name(f".dst-{secrets.token_hex(8)}")
+        folder.mkdir(mode=0o777 if os.name == "nt" else 0o700)
+        try:
+            whole = folder / target.name
+            size = self._save_answer(body, whole, target)
             whole.replace(target)
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
         _log.info("Wrote %d bytes to %s", size, target)
         return target
+
+    def _save_answer(self, body: dict[str, Any], path: Path, target: Path) -> int:
+        """
+        This method streams the answer of a ``data`` request to a new file.
+
+        Args:
+            body: The JSON body of the request.
+            path: The file to write.
+            target: The file it is meant for, named in the error.
+
+        Returns:
+            The number of bytes written.
+
+        Raises:
+            ValueError: If the answer is empty or shorter than announced.
+        """
+        response = self._post("data", body, stream=True)
+        size = 0
+        try:
+            with path.open("wb") as stream:
+                for chunk in response.iter_content(chunk_size=1 << 16):
+                    stream.write(chunk)
+                    size += len(chunk)
+        finally:
+            response.close()
+        expected = _least_size(response)
+        if size < expected:
+            msg = (
+                f"StatBank's answer has {size} bytes instead of at least "
+                f"{expected}; {target} was not written."
+            )
+            raise ValueError(msg)
+        return size
 
     # -- files -------------------------------------------------------------
 

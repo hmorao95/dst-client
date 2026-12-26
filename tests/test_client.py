@@ -6,6 +6,9 @@ import base64  # For decoding cached answers
 import gzip  # For a compressed answer
 import itertools  # For the cells of a made-up table
 import json  # For reading the cache file and request bodies
+import os  # For telling Windows apart and finding its programs
+import subprocess  # ruff: ignore[suspicious-subprocess-import] - for reading a file's access rights
+from pathlib import Path  # For the paths of written files
 
 import pandas as pd  # For missing-value checks
 import pytest  # For raises and monkeypatching
@@ -860,6 +863,61 @@ def test_download_refuses_a_short_answer(client, folder, monkeypatch):
     with pytest.raises(ValueError, match="3 bytes instead of at least 4129;"):
         client.download(target, "NAN1", NAN1)
     assert target.read_bytes() == b"earlier"
+
+
+def access_rights(path: Path) -> list[str]:
+    """This function lists who may do what with a file on Windows, as ``icacls`` shows it."""
+    icacls = Path(os.environ["SYSTEMROOT"], "System32", "icacls.exe")
+    # Run in the file's folder, so that the output starts with the bare name.
+    shown = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - a fixed system program
+        [icacls, path.name], cwd=path.parent, capture_output=True, check=True
+    )
+    listed = shown.stdout.decode(errors="replace").removeprefix(path.name)
+    return [line.strip() for line in listed.splitlines() if ":(" in line]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows access rights")
+@responses.activate
+def test_download_has_the_rights_of_its_folder(client, folder):
+    """This function checks that whoever may read the folder may read a downloaded file, new or replaced."""
+    icacls = Path(os.environ["SYSTEMROOT"], "System32", "icacls.exe")
+    # pytest's folders are private: let the group Users (S-1-5-32-545) read this one.
+    subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - a fixed system program
+        [icacls, folder, "/grant", "*S-1-5-32-545:(OI)(CI)R"],
+        capture_output=True,
+        check=True,
+    )
+    direct = folder / "direct.csv"
+    direct.write_bytes(b"x")
+    add_body("data", raw("bulk_nan1.csv"))
+    for _ in range(2):
+        path = client.download(folder / "nan1.csv", "NAN1", NAN1)
+        assert access_rights(path) == access_rights(direct)
+    assert len(access_rights(direct)) > 1
+
+
+@responses.activate
+def test_download_where_no_file_may_be_added(client, folder, monkeypatch):
+    """This function checks that a folder that refuses new entries is an error at once, before the request."""
+    target = folder / "nan1.csv"
+    target.write_bytes(b"earlier")
+    tried = []
+
+    def refuse(path: object, *_: object, **__: object) -> None:
+        """This function refuses a new folder, as Windows does without the right to add one."""
+        tried.append(path)
+        if len(tried) > 1:
+            pytest.fail("a second folder was tried")
+        msg = "Access is denied"
+        raise PermissionError(msg)
+
+    monkeypatch.setattr("os.mkdir", refuse)
+    with pytest.raises(PermissionError, match="Access is denied"):
+        client.download(target, "NAN1", NAN1)
+    assert len(tried) == 1
+    assert target.read_bytes() == b"earlier"
+    assert list(folder.iterdir()) == [target]
+    assert len(responses.calls) == 0
 
 
 @responses.activate
