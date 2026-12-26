@@ -216,7 +216,9 @@ the budget; separate processes are not coordinated.
 
 Failed requests (HTTP 429 and 5xx, dropped connections) are retried up to four
 times with a growing pause; a numeric `Retry-After` is waited out in full, up
-to two minutes. An HTML page instead of data (a bot challenge, maintenance or
+to two minutes. The body of a `download()` is not asked for again: if the
+connection drops on the way, the error is raised and an earlier file of that name
+stays as it was. An HTML page instead of data (a bot challenge, maintenance or
 a proxy error) raises `dst.BlockedError` and is never worked around.
 
 To go slower, pass a lower rate; asking for more than one per second raises

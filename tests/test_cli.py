@@ -18,6 +18,7 @@ from dst.cli import (
     main,  # For running commands
 )
 from tests.conftest import (
+    BASE,  # For the mocked base URL
     add_body,  # For registering non-JSON answers
     add_json,  # For registering JSON answers
     raw,  # For recorded answer bytes
@@ -144,8 +145,7 @@ def test_data_bulk_wide_file_holds_the_zeros(tmp_path):
     add_json("tableinfo", "tableinfo_nan1")
     add_body(
         "data",
-        b"TRANSAKT;PRISENHED;TID;INDHOLD\r\n"
-        b"B1GQK;V_M;1966;5\r\nB1GQK;V_C;1966;..\r\n",
+        b"TRANSAKT;PRISENHED;TID;INDHOLD\r\nB1GQK;V_M;1966;5\r\nB1GQK;V_C;1966;..\r\n",
     )
     out = tmp_path / "wide.csv"
     selection = ["TRANSAKT=B1GQK", "PRISENHED=V_M,V_C,LAN_M", "Tid=1966"]
@@ -214,6 +214,25 @@ def test_download(tmp_path):
     )
     assert status == f"Wrote 417 bytes to {target}"
     assert sent()["format"] == "CSV"
+
+
+@responses.activate
+def test_download_that_breaks_off(tmp_path, capsys):
+    """This function checks that a cut answer exits 1 and leaves the earlier file as it was."""
+    target = tmp_path / "raw.csv"
+    target.write_bytes(b"earlier")
+    responses.add(
+        responses.POST,
+        f"{BASE}/data",
+        body=raw("csv_folk1a.csv")[:100],
+        headers={"Content-Length": "417"},
+        content_type="text/csv; charset=utf-8",
+    )
+    with pytest.raises(SystemExit) as info:
+        main(["download", str(target), "FOLK1A", "Tid=2024K1", "--fmt", "csv"])
+    assert info.value.code == 1
+    assert "Error: " in capsys.readouterr().err
+    assert target.read_bytes() == b"earlier"
 
 
 @responses.activate

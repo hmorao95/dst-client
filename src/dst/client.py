@@ -13,6 +13,7 @@ from __future__ import annotations  # For postponed evaluation of annotations
 
 import json  # For the JSON request bodies and answers
 import math  # For missing values and the number of cells
+import tempfile  # For the folder a download is written in
 from pathlib import Path  # For the paths of written files
 from typing import (
     TYPE_CHECKING,  # For the type-checking guard
@@ -848,6 +849,11 @@ class DSTClient(BaseClient):
         written as it arrives, with no cell limit and nothing held in memory.
         The cache is not used.
 
+        The answer is written in a temporary folder beside ``path`` and moved
+        there once it is complete. If the connection drops on the way, the
+        error is raised, without another attempt, and an earlier file is left
+        as it was.
+
         Args:
             path: The destination file.
             table: The table code.
@@ -860,8 +866,17 @@ class DSTClient(BaseClient):
 
         Returns:
             The path written.
-        """
+
+        Raises:
+            ValueError: If the answer is empty.
+            OSError: If the file cannot be written.
+        """  # ruff: ignore[extraneous-docstring-exception] - OSError comes from open
         target = Path(path)
+        if target.exists():
+            # A folder, or a file that is locked or read-only, is refused now
+            # and not once the download is complete. Nothing is written.
+            with target.open("ab"):
+                pass
         body = _data_body(
             _table_id(table),
             _selection(variables),
@@ -869,15 +884,21 @@ class DSTClient(BaseClient):
             valuePresentation=value_presentation,
             timeOrder=time_order,
         )
-        response = self._post("data", body, stream=True)
-        size = 0
-        try:
-            with target.open("wb") as stream:
-                for chunk in response.iter_content(chunk_size=1 << 16):
-                    stream.write(chunk)
-                    size += len(chunk)
-        finally:
-            response.close()
+        with tempfile.TemporaryDirectory(prefix=".dst-", dir=target.parent) as folder:
+            whole = Path(folder) / target.name
+            response = self._post("data", body, stream=True)
+            size = 0
+            try:
+                with whole.open("wb") as stream:
+                    for chunk in response.iter_content(chunk_size=1 << 16):
+                        stream.write(chunk)
+                        size += len(chunk)
+            finally:
+                response.close()
+            if not size:
+                msg = f"StatBank sent an empty answer; {target} was not written."
+                raise ValueError(msg)
+            whole.replace(target)
         _log.info("Wrote %d bytes to %s", size, target)
         return target
 

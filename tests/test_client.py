@@ -5,10 +5,10 @@ from __future__ import annotations  # For postponed evaluation of annotations
 import base64  # For decoding cached answers
 import itertools  # For the cells of a made-up table
 import json  # For reading the cache file and request bodies
-from typing import TYPE_CHECKING  # For the type-checking guard
 
 import pandas as pd  # For missing-value checks
 import pytest  # For raises and monkeypatching
+import requests  # For the connection errors and a mocked request
 import responses  # For mocking the HTTP API
 from wrapkit.http import RateLimitError  # For checking refused rates
 from wrapkit.testing import (
@@ -36,9 +36,6 @@ from tests.conftest import (
     raw,  # For recorded answer bytes
     sent,  # For reading the request bodies sent
 )
-
-if TYPE_CHECKING:
-    import requests  # For annotating a mocked request
 
 FOLK1A = {"OMRÅDE": "000,101", "KØN": ["1", "2"], "Tid": "2024K1"}
 NAN1 = {"TRANSAKT": "*", "PRISENHED": "*", "Tid": "1966"}
@@ -778,6 +775,84 @@ def test_download_binary(client, tmp_path):
     )
     path = client.download(tmp_path / "f.xlsx", "FOLK1A", FOLK1A, fmt="XLSX")
     assert path.read_bytes() == b"PK\x03\x04binary"
+
+
+@pytest.fixture
+def folder(tmp_path):
+    """This function returns an empty folder (``tmp_path`` holds the stand-in home)."""
+    empty = tmp_path / "downloads"
+    empty.mkdir()
+    return empty
+
+
+def serve_cut_answer() -> None:
+    """This function serves a data answer whose body stops before its announced end."""
+    responses.add(
+        responses.POST,
+        f"{BASE}/data",
+        body=raw("bulk_nan1.csv")[:500],
+        headers={"Content-Length": "4129"},
+        content_type="text/csv; charset=utf-8",
+    )
+
+
+@responses.activate
+def test_download_that_breaks_off_keeps_the_earlier_file(client, folder):
+    """This function checks that a cut answer raises, and leaves the earlier file and nothing else."""
+    target = folder / "nan1.csv"
+    target.write_bytes(b"earlier")
+    serve_cut_answer()
+    with pytest.raises(requests.RequestException):
+        client.download(target, "NAN1", NAN1)
+    assert target.read_bytes() == b"earlier"
+    assert list(folder.iterdir()) == [target]
+
+
+@responses.activate
+def test_download_that_breaks_off_leaves_no_file(client, folder):
+    """This function checks that a cut answer writes no file when there was none."""
+    serve_cut_answer()
+    with pytest.raises(requests.RequestException):
+        client.download(folder / "nan1.csv", "NAN1", NAN1)
+    assert list(folder.iterdir()) == []
+
+
+@responses.activate
+def test_download_replaces_the_earlier_file(client, folder):
+    """This function checks that a complete answer takes the place of a longer earlier file."""
+    target = folder / "nan1.csv"
+    target.write_bytes(b"earlier" * 1000)
+    add_body("data", raw("bulk_nan1.csv"))
+    assert client.download(target, "NAN1", NAN1) == target
+    assert target.read_bytes() == raw("bulk_nan1.csv")
+    assert list(folder.iterdir()) == [target]
+
+
+@responses.activate
+def test_download_refuses_an_empty_answer(client, tmp_path):
+    """This function checks that an answer without a byte does not replace a file."""
+    target = tmp_path / "nan1.csv"
+    target.write_bytes(b"earlier")
+    add_body("data", b"")
+    with pytest.raises(ValueError, match="empty answer"):
+        client.download(target, "NAN1", NAN1)
+    assert target.read_bytes() == b"earlier"
+
+
+@responses.activate
+def test_download_checks_the_destination_first(client, tmp_path):
+    """This function checks that a file that cannot be written is an error before the request."""
+    protected = tmp_path / "nan1.csv"
+    protected.write_bytes(b"earlier")
+    protected.chmod(0o444)
+    # A folder is a PermissionError on Windows, an IsADirectoryError elsewhere.
+    refusals = (PermissionError, IsADirectoryError, FileNotFoundError)
+    for target in (tmp_path, protected, tmp_path / "missing" / "nan1.csv"):
+        with pytest.raises(refusals):
+            client.download(target, "NAN1", NAN1)
+    protected.chmod(0o644)
+    assert protected.read_bytes() == b"earlier"
+    assert len(responses.calls) == 0
 
 
 # -- files ---------------------------------------------------------------------------

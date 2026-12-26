@@ -24,6 +24,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a 0 or a missing value, and the file does not say which; a file without empty
   cells can still lack a series or a period. Files in the long shape, and files
   made without `bulk`, are right.
+- `download()` and `dst download` keep the earlier file until the new one is
+  complete. They emptied it before the answer arrived, so a connection that
+  dropped on the way left a cut or empty file under its name, along with the
+  error. An answer without any content is now an error too. **Fetch again a file
+  whose download ended with an error**, in every version so far: it is cut, often
+  in the middle of a line. A download that ended without an error is complete.
 
 ## [0.2.1] - 2026-12-24
 
