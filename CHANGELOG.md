@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `data(..., bulk=True, wide=True)` shows a value of 0 as 0. BULK leaves such a
+  value out of its answer, and the wide table had `NaN` in its place, the same as
+  for a missing or confidential value; a series that was 0 in every period had no
+  column, and a period that was 0 in every series had no row. The table is now
+  the same as without `bulk`, with two exceptions. A period that is 0 in every
+  series is not added when the periods are chosen by a rule or a range, such as
+  `(-n+12)`. A table that would be over 1,000,000 cells holds only the series and
+  periods that have a row in the answer, with their zeros, and a warning counts
+  the others. The long table is as before: a combination without a row means 0.
+  **Fetch again every wide file made with
+  `bulk=True`** (`to_csv()`, `to_excel()`, `to_parquet()`, or `dst data ... --bulk
+  --wide --out`), in every version so far. An empty cell in such a file is either
+  a 0 or a missing value, and the file does not say which; a file without empty
+  cells can still lack a series or a period. Files in the long shape, and files
+  made without `bulk`, are right.
+
 ## [0.2.1] - 2026-12-24
 
 ### Fixed

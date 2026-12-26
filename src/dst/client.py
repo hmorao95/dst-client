@@ -12,6 +12,7 @@ recommends.
 from __future__ import annotations  # For postponed evaluation of annotations
 
 import json  # For the JSON request bodies and answers
+import math  # For missing values and the number of cells
 from pathlib import Path  # For the paths of written files
 from typing import (
     TYPE_CHECKING,  # For the type-checking guard
@@ -42,7 +43,11 @@ from dst.exceptions import (
     DSTHTTPError,  # For other refusals
     NotFoundError,  # For unknown tables, variables and values
 )
-from dst.models import Subject, TableInfo, TableSummary  # For the metadata models
+from dst.models import (
+    Subject,  # For the subject tree
+    TableInfo,  # For a table's metadata
+    TableSummary,  # For the table list
+)
 from dst.parsing import (
     parse_bulk,  # For parsing BULK answers
     parse_jsonstat,  # For parsing JSON-stat answers
@@ -59,6 +64,8 @@ if TYPE_CHECKING:
     import polars as pl  # For annotating polars results
     import requests  # For annotating the session and responses
     from wrapkit.cache import CacheDir  # For annotating the cache folder option
+
+    from dst.models import Variable  # For annotating a table's variables
 
 DEFAULT_BASE_URL = "https://api.statbank.dk/v1"
 # Streamed BULK answers of large tables take a while to arrive.
@@ -643,7 +650,13 @@ class DSTClient(BaseClient):
         With ``bulk=True`` the streamed ``BULK`` format is used instead: no
         cell limit, but every variable needs a selection (``"*"`` for all), a
         combination the API leaves out means 0, and the labels come from one
-        :meth:`tableinfo` request.
+        :meth:`tableinfo` request. With ``wide=True`` as well, those zeros are
+        filled in and NaN is a missing cell, as without ``bulk``. Two
+        exceptions: a value of a variable that is 0 throughout, such as a
+        period, is added only if it was chosen by code or ``"*"``, and a table
+        that would be over :data:`CELL_LIMIT` cells holds only the series and
+        periods that have a row in the answer (a warning in the log counts the
+        others, which are 0 throughout).
 
         Args:
             table: The table code (``FOLK1A``), case-insensitive.
@@ -684,10 +697,15 @@ class DSTClient(BaseClient):
             long, dims = self._bulk_long(table_id, selection)
         else:
             long, dims = self._jsonstat_long(table_id, selection)
+        _log.info("Fetched %d observations from %s", len(long), table_id)
+        left_out = math.nan
+        if bulk and wide:
+            info = self.tableinfo(table_id)
+            left_out = _left_out_value(info)
+            long = _add_left_out(long, info, selection, left_out)
         frame = _tidy(long, dims, labels=labels)
-        _log.info("Fetched %d observations from %s", len(frame), table_id)
         if wide:
-            frame = _to_wide(frame, dims)
+            frame = _to_wide(frame, dims, left_out)
         return _to_polars(frame, "dst-client") if as_polars else frame
 
     def _jsonstat_long(
@@ -1203,6 +1221,104 @@ def _data_body(
     return body
 
 
+def _left_out_value(info: TableInfo) -> float:
+    """
+    This function returns the value of the cells that a BULK answer leaves out.
+
+    Args:
+        info: The table's metadata.
+
+    Returns:
+        The table's ``suppressedDataValue``: 0 when it names none, NaN when it
+        is a symbol such as ``..``.
+    """
+    try:
+        return float((info.suppressed_data_value or "0").replace(",", "."))
+    except ValueError:
+        return math.nan
+
+
+def _asked_codes(variable: Variable, values: list[str], found: pd.Series) -> list[str]:
+    """
+    This function lists the codes of a variable that a selection asks for.
+
+    Args:
+        variable: The variable.
+        values: Its selection.
+        found: The codes in the answer.
+
+    Returns:
+        The codes chosen by ``*`` or by code, and those in the answer. With an
+        expression (``*K1``, ``(-n+3)``), which only the API can read, those in
+        the answer.
+    """
+    known = variable.labels()
+    asked: Iterable[str] = ()
+    if "*" in values:
+        asked = known
+    elif all(value in known for value in values):
+        asked = values
+    return list(dict.fromkeys([*asked, *found.unique()]))
+
+
+def _add_left_out(
+    long: pd.DataFrame,
+    info: TableInfo,
+    selection: list[tuple[str, list[str]]],
+    value: float,
+) -> pd.DataFrame:
+    """
+    This function adds the cells asked for that a BULK answer leaves out.
+
+    Only a table within :data:`CELL_LIMIT`, which the API would also give
+    without BULK, is completed. A larger one can have far more empty
+    combinations than memory holds, so it is returned as it is.
+
+    Args:
+        long: The long frame of the answer.
+        info: The table's metadata.
+        selection: The normalised selection.
+        value: The value of the cells left out.
+
+    Returns:
+        The long frame, with a row for every combination asked for if the
+        table is within the limit.
+    """
+    chosen = {code.casefold(): values for code, values in selection}
+    asked: dict[str, list[str]] = {}
+    for variable in info.variables:
+        column = PERIOD_COLUMN if variable.time else variable.id
+        values = chosen[variable.id.casefold()]
+        asked[column] = _asked_codes(variable, values, long[column])
+    # The API counts cells as rows times columns: the variables and the value.
+    if math.prod(map(len, asked.values())) * (len(asked) + 1) > CELL_LIMIT:
+        periods = len(asked.pop(PERIOD_COLUMN, []))
+        series = math.prod(map(len, asked.values()))
+        with_row = len(long[list(asked)].drop_duplicates())
+        periods_with_row = long[PERIOD_COLUMN].nunique()
+        if (with_row, periods_with_row) != (series, periods):
+            _log.warning(
+                "%s: %d of the %d series and %d of the %d periods have a row in "
+                "the BULK answer. The others are %g throughout and are not in the "
+                "wide table: with them it would be over %d cells.",
+                info.id,
+                with_row,
+                series,
+                periods_with_row,
+                periods,
+                value,
+                CELL_LIMIT,
+            )
+        return long
+    grid = pd.MultiIndex.from_product(list(asked.values()), names=list(asked))
+    left_out = grid[~grid.isin(pd.MultiIndex.from_frame(long[list(asked)]))]
+    if left_out.empty:
+        return long
+    added = left_out.to_frame(index=False).reindex(columns=long.columns)
+    added["value"] = value
+    return added if long.empty else pd.concat([long, added], ignore_index=True)
+
+
 def _tidy(
     long: pd.DataFrame, dims: list[tuple[str, dict[str, str]]], *, labels: bool
 ) -> pd.DataFrame:
@@ -1248,7 +1364,7 @@ def _tidy(
 
 
 def _to_wide(
-    frame: pd.DataFrame, dims: list[tuple[str, dict[str, str]]]
+    frame: pd.DataFrame, dims: list[tuple[str, dict[str, str]]], left_out: float
 ) -> pd.DataFrame:
     """
     This function pivots a tidy frame to ``date`` and ``period`` plus one column per series.
@@ -1256,6 +1372,8 @@ def _to_wide(
     Args:
         frame: A tidy frame from :func:`_tidy`.
         dims: The variables (their codes name the columns).
+        left_out: The value of a cell that has no row in ``frame``. A row
+            without a value stays NaN.
 
     Returns:
         The wide frame, sorted by date. A series is named by its variables'
@@ -1276,11 +1394,16 @@ def _to_wide(
             .sort_values("date")
             .reset_index(drop=True)
         )
-    keyed = frame.assign(_series=frame[codes].astype(str).agg(".".join, axis=1))
+    names = [frame[code].astype(str) for code in codes]
+    keyed = frame.assign(_series=names[0].str.cat(names[1:], sep="."))
     # Each (date, period, series) is one cell, so unstack needs no aggregation
     # and, unlike pivot_table(dropna=False), adds no date/period combinations.
+    # fill_value is for the cells without a row; pandas-stubs leaves out floats.
     cells = keyed.set_index(["date", PERIOD_COLUMN, "_series"])["value"]
-    wide = cells.unstack("_series")  # ruff: ignore[pandas-use-of-dot-pivot-or-unstack] - see above
+    wide = cells.unstack(  # ruff: ignore[pandas-use-of-dot-pivot-or-unstack] - see above
+        "_series",
+        fill_value=left_out,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+    )
     wide.columns = [str(c) for c in wide.columns]
     return (
         wide.reset_index().sort_values(["date", PERIOD_COLUMN]).reset_index(drop=True)

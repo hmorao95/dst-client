@@ -158,12 +158,25 @@ the value); above it the API refuses with `REQUEST-LIMIT`, raised as
 - every variable needs a selection (`"*"` for all values): streamed formats
   cannot eliminate a variable, so `data(..., bulk=True)` names the missing
   ones before sending anything;
-- a combination the API leaves out of a BULK answer means 0;
+- a combination the API leaves out of a BULK answer means 0. The long table has
+  no row for it; `wide=True` fills in the 0, so that `NaN` is a missing value, as
+  without `bulk`;
 - sums and percentages are not available.
 
 `data(..., bulk=True)` asks for codes only and takes the labels from one
-`tableinfo` request. `download()` streams any format to a file without
-holding it in memory.
+`tableinfo` request.
+
+With `bulk=True, wide=True` a series or a period that is 0 throughout has no row
+in the answer. It is still in the table, with two exceptions:
+
+- Values chosen by an expression (`"*K1"`, a range, `"(-n+12)"`) are those of the
+  answer, since only the API can read the expression: a period that is 0 in every
+  series is not added. Choose the values by code or `"*"` to have them all.
+- A table that would be over 1,000,000 cells, most of them often empty, holds only
+  the series and periods that have a row in the answer. A warning in the log
+  counts the others.
+
+`download()` streams any format to a file without holding it in memory.
 
 ## Tidy output
 

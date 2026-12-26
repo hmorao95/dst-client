@@ -206,8 +206,12 @@ POST).
 - **Streaming formats** (`BULK`, `SDMXCOMPACT`, `SDMXGENERIC`) have no limit,
   but cannot eliminate a variable (an omitted one gives `EXTRACT-NOTALLOWED`
   "Values must be selected for variable: X"), drop combinations whose value is
-  0, do not keep the request's row order and do not compute sums or
-  percentages.
+  0 (the documentation: `suppressedDataValue` is the value of the rows left
+  out), do not keep the request's row order and do not compute sums or
+  percentages. `data(bulk=True, wide=True)` fills in the zeros
+  (`_add_left_out`, `_to_wide`). Within the cell limit the table has every
+  combination asked for; above it, only the series and periods that have a row,
+  since the full table of a sparse one may not fit in memory.
 - **Terms:** statistics on statbank.dk and dst.dk are free to use,
   commercially or not, with a source reference: CC BY 4.0. Credit Statistics
   Denmark with a link to StatBank or dst.dk; the logo may not be used

@@ -139,6 +139,24 @@ def test_data():
 
 
 @responses.activate
+def test_data_bulk_wide_file_holds_the_zeros(tmp_path):
+    """This function checks that a combination the BULK answer lacks is 0 in the file, and ``..`` empty."""
+    add_json("tableinfo", "tableinfo_nan1")
+    add_body(
+        "data",
+        b"TRANSAKT;PRISENHED;TID;INDHOLD\r\n"
+        b"B1GQK;V_M;1966;5\r\nB1GQK;V_C;1966;..\r\n",
+    )
+    out = tmp_path / "wide.csv"
+    selection = ["TRANSAKT=B1GQK", "PRISENHED=V_M,V_C,LAN_M", "Tid=1966"]
+    main(["data", "NAN1", *selection, "--bulk", "--wide", "--out", str(out)])
+    assert out.read_text("utf-8").splitlines() == [
+        "date,period,B1GQK.LAN_M,B1GQK.V_C,B1GQK.V_M",
+        "1966-01-01,1966,0.0,,5.0",
+    ]
+
+
+@responses.activate
 def test_data_flags_and_out(tmp_path, monkeypatch):
     """This function checks bare flags before the table, and that ``--out`` writes a file under outputs/."""
     monkeypatch.chdir(tmp_path)
