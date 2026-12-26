@@ -27,7 +27,7 @@ Examples:
     Data, one ``CODE=values`` argument per variable::
 
         dst data FOLK1A "OMRÅDE=000,101" "KØN=*" "Tid=2024K1,2024K2"
-        dst data PRIS111 VAREGR=000000 ENHED=100 "Tid=(-n+12)" --wide
+        dst data FOLK1A OMRÅDE=000 "KØN=1,2" "Tid=(-n+12)" --wide
         dst data FOLK1A "OMRÅDE=*" "KØN=*" "ALDER=*" "CIVILSTAND=*" "Tid=2024K1" --bulk --out folk.parquet
 
     The raw answer of any format, streamed to a file::

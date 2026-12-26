@@ -18,28 +18,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `(-n+12)`. A table that would be over 1,000,000 cells holds only the series and
   periods that have a row in the answer, with their zeros, and a warning counts
   the others. The long table is as before: a combination without a row means 0.
-  **Fetch again every wide file made with
-  `bulk=True`** (`to_csv()`, `to_excel()`, `to_parquet()`, or `dst data ... --bulk
-  --wide --out`), in every version so far. An empty cell in such a file is either
-  a 0 or a missing value, and the file does not say which; a file without empty
-  cells can still lack a series or a period. Files in the long shape, and files
-  made without `bulk`, are right.
+  **Fetch again every wide file made with `bulk=True`** (`to_csv()`,
+  `to_excel()`, `to_parquet()`, or `dst data ... --bulk --wide --out`), in every
+  version so far. An empty cell in such a file is either a 0 or a missing value,
+  and the file does not say which; a file without empty cells can still lack a
+  series or a period. Files in the long shape, and files made without `bulk`,
+  are right.
 - `download()` and `dst download` keep the earlier file until the new one is
   complete. They emptied it before the answer arrived, so a connection that
   dropped on the way left a cut or empty file under its name, along with the
   error. An answer without any content is now an error too. **Fetch again a file
-  whose download ended with an error**, in every version so far: it is cut, often
-  in the middle of a line. A download that ended without an error is complete.
+  whose download ended with an error**, in every version so far. Such a file is
+  empty, or stops early, often in the middle of a line. A download that ended
+  without an error is complete.
 - A variable given twice on the command line, such as `dst data FOLK1A
   OMRÅDE=000 OMRÅDE=101 ...`, is an error that shows how to write it
   (`OMRÅDE=000,101`). Only the last values were asked for, without a message.
   In Python, two spellings of one variable in a selection (`Tid` and `TID`)
-  raise `ValueError` before any request. **Fetch again what you made with a
-  variable given twice**: only the values of its last argument are in it.
+  raise `ValueError` before any request. **Fetch again a file made with a
+  variable given twice**: it holds only the values of the last argument.
 - Tables printed on the command line have no blank lines when redirected to a
   file on Windows, and none at the end. Every row was followed by an empty one
   for programs that do not skip them, such as Python's `csv` module. No value
   was lost, and files written with `--out` were right.
+- The examples for the latest periods use FOLK1A, which is still updated. They
+  used PRIS111 and called it the last 12 months of the consumer price index, but
+  that table ended in December 2025. **A price series built from the example**
+  stops there: `client.tables(search="price index")` lists the tables still
+  updated, whose variables and codes can differ.
 
 ## [0.2.1] - 2026-12-24
 

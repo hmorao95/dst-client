@@ -23,10 +23,10 @@ with DSTClient(lang="en") as client:
         {"OMRÅDE": "000,101", "KØN": "1,2", "Tid": "2024K1,2024K2"},
     )
 
-    # The consumer price index, the last 12 months, one column per series.
+    # Men and women in all of Denmark, the last 12 quarters, one column per series.
     client.data(
-        "PRIS111",
-        {"VAREGR": "000000", "ENHED": "*", "Tid": "(-n+12)"},
+        "FOLK1A",
+        {"OMRÅDE": "000", "KØN": "1,2", "Tid": "(-n+12)"},
         wide=True,
     )
 
@@ -39,6 +39,8 @@ with DSTClient(lang="en") as client:
 
     # One-liners to files, and any raw format streamed to disk.
     client.to_csv("folk.csv", "FOLK1A", {"OMRÅDE": "*", "Tid": "*"})
+    # PRIS111 is a consumer price index that ended in December 2025;
+    # tables(search="price index") lists the ones still updated.
     client.to_parquet(
         "cpi.parquet", "PRIS111", {"VAREGR": "*", "ENHED": "100", "Tid": "*"}
     )
@@ -188,7 +190,7 @@ dst values FOLK1A OMRÅDE
 # Data: one CODE=values argument per variable, never two for the same one
 # (quote * and brackets)
 dst data FOLK1A "OMRÅDE=000,101" "KØN=*" "Tid=2024K1,2024K2"
-dst data PRIS111 VAREGR=000000 "ENHED=*" "Tid=(-n+12)" --wide
+dst data FOLK1A OMRÅDE=000 "KØN=1,2" "Tid=(-n+12)" --wide
 dst data FOLK1A "OMRÅDE=*" "KØN=*" "ALDER=*" "CIVILSTAND=*" Tid=2024K1 --bulk --out folk.parquet
 
 # Any raw format, streamed to a file (BULK by default)
