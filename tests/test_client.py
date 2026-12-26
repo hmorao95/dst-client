@@ -659,6 +659,10 @@ def test_bulk_wide_rule_for_the_periods(client):
     assert frame["period"].tolist() == ["2024K2"]
     assert frame["000.F"].tolist() == [7]
     assert frame["101.F"].tolist() == [0]
+    # A period given by its code next to the rule is there all the same.
+    asked["Tid"] = "(-n+2),2024K3"
+    frame = client.data("MADEUP", asked, bulk=True, wide=True)
+    assert frame["period"].tolist() == ["2024K2", "2024K3"]
 
 
 @responses.activate

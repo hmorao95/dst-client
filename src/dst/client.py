@@ -1302,16 +1302,12 @@ def _asked_codes(variable: Variable, values: list[str], found: pd.Series) -> lis
         found: The codes in the answer.
 
     Returns:
-        The codes chosen by ``*`` or by code, and those in the answer. With an
-        expression (``*K1``, ``(-n+3)``), which only the API can read, those in
-        the answer.
+        The codes chosen by ``*`` or by code, and those in the answer. Only the
+        API can read an expression (``*K1``, ``(-n+3)``), so the codes it stands
+        for are those in the answer.
     """
     known = variable.labels()
-    asked: Iterable[str] = ()
-    if "*" in values:
-        asked = known
-    elif all(value in known for value in values):
-        asked = values
+    asked = known if "*" in values else [v for v in values if v in known]
     return list(dict.fromkeys([*asked, *found.unique()]))
 
 
