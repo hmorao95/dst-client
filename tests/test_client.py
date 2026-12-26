@@ -3,6 +3,7 @@
 from __future__ import annotations  # For postponed evaluation of annotations
 
 import base64  # For decoding cached answers
+import errno  # For the number of a refusal
 import gzip  # For a compressed answer
 import itertools  # For the cells of a made-up table
 import json  # For reading the cache file and request bodies
@@ -909,16 +910,42 @@ def test_download_where_no_file_may_be_added(client, folder, monkeypatch):
         tried.append(path)
         if len(tried) > 1:
             pytest.fail("a second folder was tried")
-        msg = "Access is denied"
-        raise PermissionError(msg)
+        raise PermissionError(errno.EACCES, "Access is denied", str(path))
 
     monkeypatch.setattr("os.mkdir", refuse)
-    with pytest.raises(PermissionError, match="Access is denied"):
+    with pytest.raises(PermissionError, match="Access is denied") as info:
         client.download(target, "NAN1", NAN1)
+    # The error names the user's folder, not the one that was refused in it.
+    assert info.value.filename == str(folder)
     assert len(tried) == 1
     assert target.read_bytes() == b"earlier"
     assert list(folder.iterdir()) == [target]
     assert len(responses.calls) == 0
+
+
+@responses.activate
+def test_download_through_a_link(client, folder, tmp_path):
+    """This function checks that a link stays a link, and its file gets the new content."""
+    held = tmp_path / "held.csv"
+    held.write_bytes(b"earlier")
+    link = folder / "nan1.csv"
+    try:
+        link.symlink_to(held)
+    except OSError:
+        pytest.skip("this system does not let the user make links")
+    add_body("data", raw("bulk_nan1.csv"))
+    assert client.download(link, "NAN1", NAN1) == link
+    assert link.is_symlink()
+    assert held.read_bytes() == raw("bulk_nan1.csv")
+    assert list(folder.iterdir()) == [link]
+
+
+@responses.activate
+def test_download_to_a_device(client):
+    """This function checks that a device is written to, not replaced by a file."""
+    add_body("data", raw("bulk_nan1.csv"))
+    assert client.download(os.devnull, "NAN1", NAN1) == Path(os.devnull)
+    assert not Path(os.devnull).is_file()
 
 
 @responses.activate

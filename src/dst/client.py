@@ -656,10 +656,11 @@ class DSTClient(BaseClient):
         :meth:`tableinfo` request. With ``wide=True`` as well, those zeros are
         filled in and NaN is a missing cell, as without ``bulk``. Two
         exceptions: a value of a variable that is 0 throughout, such as a
-        period, is added only if it was chosen by code or ``"*"``, and a table
-        that would be over :data:`CELL_LIMIT` cells holds only the series and
-        periods that have a row in the answer (a warning in the log counts the
-        others, which are 0 throughout).
+        period, is added only if it was chosen by code or ``"*"`` (with an
+        expression nothing says that it is absent), and a table that would be
+        over :data:`CELL_LIMIT` cells holds only the series and periods that
+        have a row in the answer (a warning in the log counts the others, which
+        are 0 throughout).
 
         Args:
             table: The table code (``FOLK1A``), case-insensitive.
@@ -854,7 +855,8 @@ class DSTClient(BaseClient):
         The answer is written in a temporary folder beside ``path`` and moved
         there once it is complete. If the connection drops on the way, the
         error is raised, without another attempt, and an earlier file is left
-        as it was.
+        as it was. If ``path`` is a link, the file it points to is replaced. A
+        pipe or a device (``/dev/stdout``) gets the answer as it arrives.
 
         Args:
             path: The destination file.
@@ -874,11 +876,6 @@ class DSTClient(BaseClient):
             OSError: If the file cannot be written.
         """  # ruff: ignore[extraneous-docstring-exception] - raised by open, mkdir and _save_answer
         target = Path(path)
-        if target.exists():
-            # A folder, or a file that is locked or read-only, is refused now
-            # and not once the download is complete. Nothing is written.
-            with target.open("ab"):
-                pass
         body = _data_body(
             _table_id(table),
             _selection(variables),
@@ -886,14 +883,31 @@ class DSTClient(BaseClient):
             valuePresentation=value_presentation,
             timeOrder=time_order,
         )
+        if target.is_file() or target.is_dir():
+            # A folder, or a file that is locked or read-only, is refused now
+            # and not once the download is complete. Nothing is written.
+            with target.open("ab"):
+                pass
+        elif target.exists():
+            # A pipe or a device holds nothing to keep.
+            size = self._save_answer(body, target, target)
+            _log.info("Wrote %d bytes to %s", size, target)
+            return target
+        # A link keeps pointing at its file, which gets the new content.
+        real = target.resolve() if target.is_symlink() else target
         # Not tempfile: on Windows its folder is private, and so is a file moved
         # out of it; where no file may be added, it tries names without end.
-        folder = target.with_name(f".dst-{secrets.token_hex(8)}")
-        folder.mkdir(mode=0o777 if os.name == "nt" else 0o700)
+        folder = real.with_name(f".dst-{secrets.token_hex(8)}")
         try:
-            whole = folder / target.name
+            folder.mkdir(mode=0o777 if os.name == "nt" else 0o700)
+        except OSError as error:
+            # Name the destination's folder, not the one it does not take.
+            error.filename = str(folder.parent)
+            raise
+        try:
+            whole = folder / real.name
             size = self._save_answer(body, whole, target)
-            whole.replace(target)
+            whole.replace(real)
         finally:
             shutil.rmtree(folder, ignore_errors=True)
         _log.info("Wrote %d bytes to %s", size, target)
