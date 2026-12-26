@@ -498,13 +498,14 @@ def test_data_bulk(client):
 
 
 @responses.activate
-def test_bulk_matches_jsonstat(client):
+@pytest.mark.parametrize("wide", [False, True])
+def test_bulk_matches_jsonstat(client, wide):
     """This function checks that the same selection gives the same values in either format."""
     add_json("data", "data_nan1")
     add_json("tableinfo", "tableinfo_nan1")
     add_body("data", raw("bulk_nan1.csv"))
-    via_json = client.data("NAN1", NAN1)
-    via_bulk = client.data("NAN1", NAN1, bulk=True)
+    via_json = client.data("NAN1", NAN1, wide=wide)
+    via_bulk = client.data("NAN1", NAN1, bulk=True, wide=wide)
     pd.testing.assert_frame_equal(via_json, via_bulk)
 
 
