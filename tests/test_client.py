@@ -718,6 +718,13 @@ def test_selection_parsing():
         _selection({"A": " "})
 
 
+def test_a_variable_selected_twice():
+    """This function checks that two spellings of one variable are refused, before a request."""
+    for twice in ({"Tid": "2024K1", "TID": "2024K2"}, {"Tid": "1", "Tid ": "2"}):
+        with pytest.raises(ValueError, match="names a variable twice: 'T"):
+            _selection(twice)
+
+
 def test_split_values_keeps_bracketed_commas():
     """This function checks that a comma inside a sum or an nth rule does not split it."""
     assert split_values("sum(0-4,5-9),10,[x,y],(-n+3)") == [

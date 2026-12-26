@@ -686,8 +686,8 @@ class DSTClient(BaseClient):
             date. With ``wide=True``, one column per series.
 
         Raises:
-            ValueError: If a selection is empty, or with ``bulk=True`` a
-                variable has none.
+            ValueError: If a selection is empty or names a variable twice, or
+                with ``bulk=True`` a variable has none.
             NotFoundError: If the table, a variable or a value does not exist.
             CellLimitError: If the selection is over :data:`CELL_LIMIT` cells
                 (use ``bulk=True``).
@@ -1198,10 +1198,19 @@ def _selection(variables: Mapping[str, Any] | None) -> list[tuple[str, list[str]
         ``(code, values)`` pairs, in the given order.
 
     Raises:
-        ValueError: If a variable has no value.
+        ValueError: If a variable has no value, or is named twice in two
+            spellings (``Tid`` and ``TID``).
     """
     pairs: list[tuple[str, list[str]]] = []
+    spelled: dict[str, str] = {}
     for code, raw in (variables or {}).items():
+        first = spelled.setdefault(str(code).strip().casefold(), code)
+        if first != code:
+            msg = (
+                f"The selection names a variable twice: {first!r} and {code!r}; "
+                "give all its values under one code."
+            )
+            raise ValueError(msg)
         values = (
             split_values(str(raw))
             if isinstance(raw, (str, int))

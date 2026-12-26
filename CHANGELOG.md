@@ -30,6 +30,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   error. An answer without any content is now an error too. **Fetch again a file
   whose download ended with an error**, in every version so far: it is cut, often
   in the middle of a line. A download that ended without an error is complete.
+- A variable given twice on the command line, such as `dst data FOLK1A
+  OMRÅDE=000 OMRÅDE=101 ...`, is an error that shows how to write it
+  (`OMRÅDE=000,101`). Only the last values were asked for, without a message.
+  In Python, two spellings of one variable in a selection (`Tid` and `TID`)
+  raise `ValueError` before any request. **Fetch again what you made with a
+  variable given twice**: only the values of its last argument are in it.
+- Tables printed on the command line have no blank lines when redirected to a
+  file on Windows, and none at the end. Every row was followed by an empty one
+  for programs that do not skip them, such as Python's `csv` module. No value
+  was lost, and files written with `--out` were right.
 
 ## [0.2.1] - 2026-12-24
 

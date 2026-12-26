@@ -249,7 +249,8 @@ dst info FOLK1A
 dst variables FOLK1A
 dst values FOLK1A OMRÅDE
 
-# Data: one CODE=values argument per variable (quote * and brackets)
+# Data: one CODE=values argument per variable, never two for the same one
+# (quote * and brackets)
 dst data FOLK1A "OMRÅDE=000,101" "KØN=*" "Tid=2024K1,2024K2"
 dst data PRIS111 VAREGR=000000 "ENHED=*" "Tid=(-n+12)" --wide
 dst data FOLK1A "OMRÅDE=*" "KØN=*" "ALDER=*" "CIVILSTAND=*" Tid=2024K1 --bulk --out folk.parquet

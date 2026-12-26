@@ -157,6 +157,37 @@ def test_data_bulk_wide_file_holds_the_zeros(tmp_path):
 
 
 @responses.activate
+@pytest.mark.parametrize(
+    "command",
+    [
+        ["data", "FOLK1A", "OMRÅDE=000,101", "KØN=1,2", "Tid=2024K1"],
+        ["variables", "FOLK1A"],
+    ],
+)
+def test_printed_table_has_no_blank_lines(command, capsys):
+    """This function checks that a table prints with plain line ends and no empty line, on every system."""
+    add_json("data", "data_folk1a")
+    add_json("tableinfo", "tableinfo_folk1a")
+    main(command)
+    out = capsys.readouterr().out
+    assert "\r" not in out
+    assert "\n\n" not in out
+    assert out.count("\n") == {"data": 5, "variables": 6}[command[0]]
+
+
+@responses.activate
+@pytest.mark.parametrize("command", [["data"], ["download", "f.csv"]])
+@pytest.mark.parametrize("again", ["OMRÅDE=101", "område=101", "OMRÅDE = 101"])
+def test_a_variable_given_twice(command, again, capsys):
+    """This function checks that a second ``CODE=values`` for a variable is an error that says what to write."""
+    with pytest.raises(SystemExit) as info:
+        main([*command, "FOLK1A", "OMRÅDE=000", "Tid=2024K1", again])
+    assert info.value.code == 1
+    assert "OMRÅDE=000,101" in capsys.readouterr().err
+    assert len(responses.calls) == 0
+
+
+@responses.activate
 def test_data_flags_and_out(tmp_path, monkeypatch):
     """This function checks bare flags before the table, and that ``--out`` writes a file under outputs/."""
     monkeypatch.chdir(tmp_path)
