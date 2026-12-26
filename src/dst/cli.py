@@ -27,7 +27,7 @@ Examples:
     Data, one ``CODE=values`` argument per variable::
 
         dst data FOLK1A "OMRÅDE=000,101" "KØN=*" "Tid=2024K1,2024K2"
-        dst data PRIS111 VAREGR=000000 ENHED=100 "Tid=(-n+12)" --wide
+        dst data FOLK1A OMRÅDE=000 "KØN=1,2" "Tid=(-n+12)" --wide
         dst data FOLK1A "OMRÅDE=*" "KØN=*" "ALDER=*" "CIVILSTAND=*" "Tid=2024K1" --bulk --out folk.parquet
 
     The raw answer of any format, streamed to a file::
@@ -118,7 +118,8 @@ def _selection(args: tuple[Any, ...]) -> dict[str, str]:
         Variable code to its values text (see :meth:`dst.DSTClient.data`).
 
     Raises:
-        ValueError: If an argument has no ``=`` or an empty side.
+        ValueError: If an argument has no ``=`` or an empty side, or a
+            variable is given twice.
     """
     selection: dict[str, str] = {}
     for arg in _flatten(args):
@@ -126,7 +127,15 @@ def _selection(args: tuple[Any, ...]) -> dict[str, str]:
         if not sep or not code.strip() or not values.strip():
             msg = f"Selections are CODE=values (such as Tid=2024K1), got {arg!r}."
             raise ValueError(msg)
-        selection[code.strip()] = values.strip()
+        code, values = code.strip(), values.strip()
+        for known, first in selection.items():
+            if known.casefold() == code.casefold():
+                msg = (
+                    f"{known} is given twice; give all its values in one argument, "
+                    f"separated by commas: {known}={first},{values}"
+                )
+                raise ValueError(msg)
+        selection[code] = values
     return selection
 
 
@@ -159,10 +168,14 @@ def _emit(frame: pd.DataFrame, out: str | None) -> str:
         out: A destination file (format by extension), or ``None``.
 
     Returns:
-        The CSV text, or a status line naming the file written.
+        The CSV text, without a line end after the last row, or a status line
+        naming the file written.
     """
     if out is None:
-        return frame.to_csv(index=False, date_format="%Y-%m-%d")
+        # Plain line ends: Windows adds its own to redirected output, and
+        # Fire ends the last line.
+        text = frame.to_csv(index=False, date_format="%Y-%m-%d", lineterminator="\n")
+        return text.removesuffix("\n")
     path = write_frame(frame, resolve_out(out))
     return f"Wrote {len(frame)} rows to {path}"
 

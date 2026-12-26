@@ -12,6 +12,10 @@ recommends.
 from __future__ import annotations  # For postponed evaluation of annotations
 
 import json  # For the JSON request bodies and answers
+import math  # For missing values and the number of cells
+import os  # For telling Windows apart
+import secrets  # For the name of the folder a download is written in
+import shutil  # For removing that folder
 from pathlib import Path  # For the paths of written files
 from typing import (
     TYPE_CHECKING,  # For the type-checking guard
@@ -42,7 +46,11 @@ from dst.exceptions import (
     DSTHTTPError,  # For other refusals
     NotFoundError,  # For unknown tables, variables and values
 )
-from dst.models import Subject, TableInfo, TableSummary  # For the metadata models
+from dst.models import (
+    Subject,  # For the subject tree
+    TableInfo,  # For a table's metadata
+    TableSummary,  # For the table list
+)
 from dst.parsing import (
     parse_bulk,  # For parsing BULK answers
     parse_jsonstat,  # For parsing JSON-stat answers
@@ -59,6 +67,8 @@ if TYPE_CHECKING:
     import polars as pl  # For annotating polars results
     import requests  # For annotating the session and responses
     from wrapkit.cache import CacheDir  # For annotating the cache folder option
+
+    from dst.models import Variable  # For annotating a table's variables
 
 DEFAULT_BASE_URL = "https://api.statbank.dk/v1"
 # Streamed BULK answers of large tables take a while to arrive.
@@ -643,7 +653,14 @@ class DSTClient(BaseClient):
         With ``bulk=True`` the streamed ``BULK`` format is used instead: no
         cell limit, but every variable needs a selection (``"*"`` for all), a
         combination the API leaves out means 0, and the labels come from one
-        :meth:`tableinfo` request.
+        :meth:`tableinfo` request. With ``wide=True`` as well, those zeros are
+        filled in and NaN is a missing cell, as without ``bulk``. Two
+        exceptions: a value of a variable that is 0 throughout, such as a
+        period, is added only if it was chosen by code or ``"*"`` (with an
+        expression nothing says that it is absent), and a table that would be
+        over :data:`CELL_LIMIT` cells holds only the series and periods that
+        have a row in the answer (a warning in the log counts the others, which
+        are 0 throughout).
 
         Args:
             table: The table code (``FOLK1A``), case-insensitive.
@@ -672,8 +689,8 @@ class DSTClient(BaseClient):
             date. With ``wide=True``, one column per series.
 
         Raises:
-            ValueError: If a selection is empty, or with ``bulk=True`` a
-                variable has none.
+            ValueError: If a selection is empty or names a variable twice, or
+                with ``bulk=True`` a variable has none.
             NotFoundError: If the table, a variable or a value does not exist.
             CellLimitError: If the selection is over :data:`CELL_LIMIT` cells
                 (use ``bulk=True``).
@@ -684,10 +701,15 @@ class DSTClient(BaseClient):
             long, dims = self._bulk_long(table_id, selection)
         else:
             long, dims = self._jsonstat_long(table_id, selection)
+        _log.info("Fetched %d observations from %s", len(long), table_id)
+        left_out = math.nan
+        if bulk and wide:
+            info = self.tableinfo(table_id)
+            left_out = _left_out_value(info)
+            long = _add_left_out(long, info, selection, left_out)
         frame = _tidy(long, dims, labels=labels)
-        _log.info("Fetched %d observations from %s", len(frame), table_id)
         if wide:
-            frame = _to_wide(frame, dims)
+            frame = _to_wide(frame, dims, left_out)
         return _to_polars(frame, "dst-client") if as_polars else frame
 
     def _jsonstat_long(
@@ -830,6 +852,12 @@ class DSTClient(BaseClient):
         written as it arrives, with no cell limit and nothing held in memory.
         The cache is not used.
 
+        The answer is written in a temporary folder beside ``path`` and moved
+        there once it is complete. If the connection drops on the way, the
+        error is raised, without another attempt, and an earlier file is left
+        as it was. If ``path`` is a link, the file it points to is replaced. A
+        pipe or a device (``/dev/stdout``) gets the answer as it arrives.
+
         Args:
             path: The destination file.
             table: The table code.
@@ -842,7 +870,11 @@ class DSTClient(BaseClient):
 
         Returns:
             The path written.
-        """
+
+        Raises:
+            ValueError: If the answer is empty or shorter than announced.
+            OSError: If the file cannot be written.
+        """  # ruff: ignore[extraneous-docstring-exception] - raised by open, mkdir and _save_answer
         target = Path(path)
         body = _data_body(
             _table_id(table),
@@ -851,17 +883,68 @@ class DSTClient(BaseClient):
             valuePresentation=value_presentation,
             timeOrder=time_order,
         )
+        if target.is_file() or target.is_dir():
+            # A folder, or a file that is locked or read-only, is refused now
+            # and not once the download is complete. Nothing is written.
+            with target.open("ab"):
+                pass
+        elif target.exists():
+            # A pipe or a device holds nothing to keep.
+            size = self._save_answer(body, target, target)
+            _log.info("Wrote %d bytes to %s", size, target)
+            return target
+        # A link keeps pointing at its file, which gets the new content.
+        real = target.resolve() if target.is_symlink() else target
+        # Not tempfile: on Windows its folder is private, and so is a file moved
+        # out of it; where no file may be added, it tries names without end.
+        folder = real.with_name(f".dst-{secrets.token_hex(8)}")
+        try:
+            folder.mkdir(mode=0o777 if os.name == "nt" else 0o700)
+        except OSError as error:
+            # Name the destination's folder, not the one it does not take.
+            error.filename = str(folder.parent)
+            raise
+        try:
+            whole = folder / real.name
+            size = self._save_answer(body, whole, target)
+            whole.replace(real)
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+        _log.info("Wrote %d bytes to %s", size, target)
+        return target
+
+    def _save_answer(self, body: dict[str, Any], path: Path, target: Path) -> int:
+        """
+        This method streams the answer of a ``data`` request to a new file.
+
+        Args:
+            body: The JSON body of the request.
+            path: The file to write.
+            target: The file it is meant for, named in the error.
+
+        Returns:
+            The number of bytes written.
+
+        Raises:
+            ValueError: If the answer is empty or shorter than announced.
+        """
         response = self._post("data", body, stream=True)
         size = 0
         try:
-            with target.open("wb") as stream:
+            with path.open("wb") as stream:
                 for chunk in response.iter_content(chunk_size=1 << 16):
                     stream.write(chunk)
                     size += len(chunk)
         finally:
             response.close()
-        _log.info("Wrote %d bytes to %s", size, target)
-        return target
+        expected = _least_size(response)
+        if size < expected:
+            msg = (
+                f"StatBank's answer has {size} bytes instead of at least "
+                f"{expected}; {target} was not written."
+            )
+            raise ValueError(msg)
+        return size
 
     # -- files -------------------------------------------------------------
 
@@ -986,6 +1069,26 @@ def _raise_for_error(response: requests.Response) -> None:
     elif code == "REQUEST-LIMIT":
         error = CellLimitError
     raise error(response.status_code, response.url, detail, code)
+
+
+def _least_size(response: requests.Response) -> int:
+    """
+    This function returns the fewest bytes a complete answer can have.
+
+    urllib3 raises when a body stops before its ``Content-Length`` only from
+    version 2 on.
+
+    Args:
+        response: The answer.
+
+    Returns:
+        The announced length, or 1 when there is none or it is that of the
+        compressed body.
+    """
+    announced = response.headers.get("Content-Length", "")
+    if "Content-Encoding" in response.headers or not announced.isdigit():
+        return 1
+    return max(int(announced), 1)
 
 
 def _refuse_html(response: requests.Response) -> None:
@@ -1159,10 +1262,19 @@ def _selection(variables: Mapping[str, Any] | None) -> list[tuple[str, list[str]
         ``(code, values)`` pairs, in the given order.
 
     Raises:
-        ValueError: If a variable has no value.
+        ValueError: If a variable has no value, or is named twice in two
+            spellings (``Tid`` and ``TID``).
     """
     pairs: list[tuple[str, list[str]]] = []
+    spelled: dict[str, str] = {}
     for code, raw in (variables or {}).items():
+        first = spelled.setdefault(str(code).strip().casefold(), code)
+        if first != code:
+            msg = (
+                f"The selection names a variable twice: {first!r} and {code!r}; "
+                "give all its values under one code."
+            )
+            raise ValueError(msg)
         values = (
             split_values(str(raw))
             if isinstance(raw, (str, int))
@@ -1201,6 +1313,100 @@ def _data_body(
     }
     body.update({k: v for k, v in options.items() if v is not None})
     return body
+
+
+def _left_out_value(info: TableInfo) -> float:
+    """
+    This function returns the value of the cells that a BULK answer leaves out.
+
+    Args:
+        info: The table's metadata.
+
+    Returns:
+        The table's ``suppressedDataValue``: 0 when it names none, NaN when it
+        is a symbol such as ``..``.
+    """
+    try:
+        return float((info.suppressed_data_value or "0").replace(",", "."))
+    except ValueError:
+        return math.nan
+
+
+def _asked_codes(variable: Variable, values: list[str], found: pd.Series) -> list[str]:
+    """
+    This function lists the codes of a variable that a selection asks for.
+
+    Args:
+        variable: The variable.
+        values: Its selection.
+        found: The codes in the answer.
+
+    Returns:
+        The codes chosen by ``*`` or by code, and those in the answer. Only the
+        API can read an expression (``*K1``, ``(-n+3)``), so the codes it stands
+        for are those in the answer.
+    """
+    known = variable.labels()
+    asked = known if "*" in values else [v for v in values if v in known]
+    return list(dict.fromkeys([*asked, *found.unique()]))
+
+
+def _add_left_out(
+    long: pd.DataFrame,
+    info: TableInfo,
+    selection: list[tuple[str, list[str]]],
+    value: float,
+) -> pd.DataFrame:
+    """
+    This function adds the cells asked for that a BULK answer leaves out.
+
+    Only a table within :data:`CELL_LIMIT`, which the API would also give
+    without BULK, is completed. A larger one can have far more empty
+    combinations than memory holds, so it is returned as it is.
+
+    Args:
+        long: The long frame of the answer.
+        info: The table's metadata.
+        selection: The normalised selection.
+        value: The value of the cells left out.
+
+    Returns:
+        The long frame, with a row for every combination asked for if the
+        table is within the limit.
+    """
+    chosen = {code.casefold(): values for code, values in selection}
+    asked: dict[str, list[str]] = {}
+    for variable in info.variables:
+        column = PERIOD_COLUMN if variable.time else variable.id
+        values = chosen[variable.id.casefold()]
+        asked[column] = _asked_codes(variable, values, long[column])
+    # The API counts cells as rows times columns: the variables and the value.
+    if math.prod(map(len, asked.values())) * (len(asked) + 1) > CELL_LIMIT:
+        periods = len(asked.pop(PERIOD_COLUMN, []))
+        series = math.prod(map(len, asked.values()))
+        with_row = len(long[list(asked)].drop_duplicates())
+        periods_with_row = long[PERIOD_COLUMN].nunique()
+        if (with_row, periods_with_row) != (series, periods):
+            _log.warning(
+                "%s: %d of the %d series and %d of the %d periods have a row in "
+                "the BULK answer. The others are %g throughout and are not in the "
+                "wide table: with them it would be over %d cells.",
+                info.id,
+                with_row,
+                series,
+                periods_with_row,
+                periods,
+                value,
+                CELL_LIMIT,
+            )
+        return long
+    grid = pd.MultiIndex.from_product(list(asked.values()), names=list(asked))
+    left_out = grid[~grid.isin(pd.MultiIndex.from_frame(long[list(asked)]))]
+    if left_out.empty:
+        return long
+    added = left_out.to_frame(index=False).reindex(columns=long.columns)
+    added["value"] = value
+    return added if long.empty else pd.concat([long, added], ignore_index=True)
 
 
 def _tidy(
@@ -1248,7 +1454,9 @@ def _tidy(
 
 
 def _to_wide(
-    frame: pd.DataFrame, dims: list[tuple[str, dict[str, str]]]
+    frame: pd.DataFrame,
+    dims: list[tuple[str, dict[str, str]]],
+    left_out: float = math.nan,
 ) -> pd.DataFrame:
     """
     This function pivots a tidy frame to ``date`` and ``period`` plus one column per series.
@@ -1256,6 +1464,8 @@ def _to_wide(
     Args:
         frame: A tidy frame from :func:`_tidy`.
         dims: The variables (their codes name the columns).
+        left_out: The value of a cell that has no row in ``frame``. A row
+            without a value stays NaN.
 
     Returns:
         The wide frame, sorted by date. A series is named by its variables'
@@ -1276,11 +1486,16 @@ def _to_wide(
             .sort_values("date")
             .reset_index(drop=True)
         )
-    keyed = frame.assign(_series=frame[codes].astype(str).agg(".".join, axis=1))
+    names = frame[codes].astype(str)
+    keyed = frame.assign(_series=names[codes[0]].str.cat(names[codes[1:]], sep="."))
     # Each (date, period, series) is one cell, so unstack needs no aggregation
     # and, unlike pivot_table(dropna=False), adds no date/period combinations.
+    # fill_value is for the cells without a row; pandas-stubs leaves out floats.
     cells = keyed.set_index(["date", PERIOD_COLUMN, "_series"])["value"]
-    wide = cells.unstack("_series")  # ruff: ignore[pandas-use-of-dot-pivot-or-unstack] - see above
+    wide = cells.unstack(  # ruff: ignore[pandas-use-of-dot-pivot-or-unstack] - see above
+        "_series",
+        fill_value=left_out,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+    )
     wide.columns = [str(c) for c in wide.columns]
     return (
         wide.reset_index().sort_values(["date", PERIOD_COLUMN]).reset_index(drop=True)

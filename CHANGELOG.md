@@ -7,6 +7,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `data(..., bulk=True, wide=True)` shows a value of 0 as 0. BULK can leave such a
+  value out of its answer, and the wide table had `NaN` in its place, the same as
+  for a missing or confidential value; a series that was 0 in every period had no
+  column, and a period that was 0 in every series had no row. The table is now
+  the same as without `bulk`, with two exceptions. A period that is 0 in every
+  series is not added when the periods are chosen by a rule or a range, such as
+  `(-n+12)`. A table that would be over 1,000,000 cells holds only the series and
+  periods that have a row in the answer, with their zeros, and a warning counts
+  the others. The value filled in is the one that the table's metadata give for
+  rows left out (`suppressed_data_value`), normally 0. The long table is as
+  before: a combination without a row means 0.
+  **Fetch again every wide file made with `bulk=True`** (`to_csv()`,
+  `to_excel()`, `to_parquet()`, or `dst data ... --bulk --wide`, with `--out` or
+  redirected), in every version so far. An empty cell in such a file is either a
+  0 or a missing value, and the file does not say which; a file without empty
+  cells can still lack a series or a period. Files in the long shape, and files
+  made without `bulk`, are right.
+- `download()` and `dst download` keep the earlier file until the new one is
+  complete. They emptied it before the answer arrived, so a connection that
+  dropped on the way left a cut or empty file under its name, along with the
+  error. An empty answer, or one shorter than announced, is now an error too
+  (with urllib3 before version 2 a cut answer could pass without one). The new
+  file is first written in a folder beside the destination, so you need the right
+  to add files there, not only to change them, and on Windows no other program may
+  have the earlier file open. **Fetch again a file whose download ended with an
+  error**, in every version so far. Such a file is empty, or stops early, often in
+  the middle of a line.
+- A variable given twice on the command line, such as `dst data FOLK1A
+  OMRÅDE=000 OMRÅDE=101 ...`, is an error that shows how to write it
+  (`OMRÅDE=000,101`). Only the last values were asked for, without a message.
+  In Python, two spellings of one variable in a selection (`Tid` and `TID`)
+  raise `ValueError` before any request. **Fetch again a file made with a
+  variable given twice**: it holds only the values of the last argument.
+- Tables printed on the command line have no blank lines when redirected to a
+  file on Windows, and none at the end. Every row was followed by an empty one
+  for programs that do not skip them, such as Python's `csv` module. No value
+  was lost, and files written with `--out` were right.
+- The examples for the latest periods use FOLK1A, which is still updated. They
+  used PRIS111 and called it the last 12 months of the consumer price index, but
+  that table ended in December 2025. **A price series built from the example**
+  stops there: `client.tables(search="price index")` lists the tables still
+  updated, whose variables and codes can differ.
+
 ## [0.2.1] - 2026-12-24
 
 ### Fixed

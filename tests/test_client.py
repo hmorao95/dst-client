@@ -3,10 +3,17 @@
 from __future__ import annotations  # For postponed evaluation of annotations
 
 import base64  # For decoding cached answers
-import json  # For reading the cache file
+import errno  # For the number of a refusal
+import gzip  # For a compressed answer
+import itertools  # For the cells of a made-up table
+import json  # For reading the cache file and request bodies
+import os  # For telling Windows apart and finding its programs
+import subprocess  # ruff: ignore[suspicious-subprocess-import] - for reading a file's access rights
+from pathlib import Path  # For the paths of written files
 
 import pandas as pd  # For missing-value checks
 import pytest  # For raises and monkeypatching
+import requests  # For the connection errors and a mocked request
 import responses  # For mocking the HTTP API
 from wrapkit.http import RateLimitError  # For checking refused rates
 from wrapkit.testing import (
@@ -492,13 +499,14 @@ def test_data_bulk(client):
 
 
 @responses.activate
-def test_bulk_matches_jsonstat(client):
+@pytest.mark.parametrize("wide", [False, True])
+def test_bulk_matches_jsonstat(client, wide):
     """This function checks that the same selection gives the same values in either format."""
     add_json("data", "data_nan1")
     add_json("tableinfo", "tableinfo_nan1")
     add_body("data", raw("bulk_nan1.csv"))
-    via_json = client.data("NAN1", NAN1)
-    via_bulk = client.data("NAN1", NAN1, bulk=True)
+    via_json = client.data("NAN1", NAN1, wide=wide)
+    via_bulk = client.data("NAN1", NAN1, bulk=True, wide=wide)
     pd.testing.assert_frame_equal(via_json, via_bulk)
 
 
@@ -530,6 +538,184 @@ def test_bulk_unit(client):
     assert frame["unit"].eq("bill. DKK").all()
 
 
+# A made-up table of three variables, three regions, two states and three quarters.
+AREAS = ["000", "101", "102"]
+STATES = ["E", "F"]
+QUARTERS = ["2024K1", "2024K2", "2024K3"]
+MADE_UP = {"OMRÅDE": AREAS, "CIVILSTAND": STATES, "Tid": QUARTERS}
+EVERYTHING = dict.fromkeys(MADE_UP, "*")
+
+
+def serve_table(
+    cells: dict[tuple[str, str, str], float | None], left_out: str | None = "0"
+) -> None:
+    """
+    This function serves the made-up table, answering a data request as the API does.
+
+    JSON-stat holds every cell asked for; BULK leaves out those whose value is
+    0, and sends ``..`` for a missing one.
+
+    Args:
+        cells: The cells that are not 0: region, state and quarter to the
+            value, ``None`` for a missing one.
+        left_out: The table's ``suppressedDataValue``.
+    """
+    variables = [
+        {
+            "id": code,
+            "text": code.lower(),
+            "elimination": False,
+            "time": code == "Tid",
+            "values": [{"id": v, "text": f"label {v}"} for v in values],
+        }
+        for code, values in MADE_UP.items()
+    ]
+    info = {"id": "MADEUP", "text": "Made up", "unit": "-", "variables": variables}
+    add_json("tableinfo", {**info, "suppressedDataValue": left_out})
+
+    def answer(request: requests.PreparedRequest) -> tuple[int, dict[str, str], bytes]:
+        """This function answers one data request with the cells it asks for."""
+        body = json.loads(request.body or b"")
+        asked = {v["code"].casefold(): v["values"] for v in body["variables"]}
+        chosen = [
+            {"*": codes, "(-n+2)": codes[-2:]}.get(asked[code][0], asked[code])
+            for code, codes in ((c.casefold(), v) for c, v in MADE_UP.items())
+        ]
+        cube = {key: cells.get(key, 0) for key in itertools.product(*chosen)}
+        if body["format"] == "BULK":
+            lines = [
+                ";".join([*key, ".." if value is None else str(value)])
+                for key, value in cube.items()
+                if value != 0
+            ]
+            text = "\r\n".join([";".join([*MADE_UP, "INDHOLD"]).upper(), *lines, ""])
+        else:
+            names = dict(zip(MADE_UP, chosen, strict=True))
+            dimension = {
+                code: {"category": {"index": codes}} for code, codes in names.items()
+            }
+            shape = {"id": list(names), "size": [len(c) for c in names.values()]}
+            dataset = {
+                "dimension": {**dimension, **shape, "role": {"time": ["Tid"]}},
+                "value": list(cube.values()),
+            }
+            text = json.dumps({"dataset": dataset})
+        return 200, {}, text.encode("utf-8")
+
+    responses.add_callback(responses.POST, f"{BASE}/data", callback=answer)
+
+
+# Region 000 has a value everywhere but one zero (E in the second quarter) and
+# one missing cell (F in the first); 101 is 0 for E throughout; 102 is 0 for
+# both states; the third quarter is 0 in every series.
+MIXED: dict[tuple[str, str, str], float | None] = {
+    ("000", "E", "2024K1"): 5,
+    ("000", "F", "2024K1"): None,
+    ("000", "F", "2024K2"): 7,
+    ("101", "F", "2024K1"): 1,
+}
+
+
+@responses.activate
+@pytest.mark.parametrize(
+    "selection",
+    [
+        EVERYTHING,
+        {"OMRÅDE": "000,101", "CIVILSTAND": ["E", "F"], "Tid": "2024K1,2024K2"},
+        {"OMRÅDE": "000", "CIVILSTAND": "E", "Tid": "*"},
+        {"OMRÅDE": "102", "CIVILSTAND": "*", "Tid": "*"},
+        {"tid": "*", "område": "101", "civilstand": "E"},
+    ],
+    ids=["all", "codes", "one series", "zeros only", "lower-case variables"],
+)
+def test_bulk_wide_matches_jsonstat(client, selection):
+    """This function checks that a wide table is the same with and without ``bulk``: zeros are 0, missing cells NaN."""
+    serve_table(MIXED)
+    plain = client.data("MADEUP", selection, wide=True)
+    bulk = client.data("MADEUP", selection, bulk=True, wide=True)
+    pd.testing.assert_frame_equal(bulk, plain)
+
+
+@responses.activate
+def test_bulk_wide_zero_and_missing(client):
+    """This function checks the cells of a wide BULK table one by one."""
+    serve_table(MIXED)
+    frame = client.data("MADEUP", EVERYTHING, bulk=True, wide=True)
+    assert frame["period"].tolist() == QUARTERS
+    assert frame["000.E"].tolist() == [5, 0, 0]
+    assert frame["000.F"].fillna(-1).tolist() == [-1, 7, 0]
+    assert frame["102.F"].tolist() == [0, 0, 0]
+    assert frame.shape == (3, 8)
+
+
+@responses.activate
+def test_bulk_long_leaves_zeros_out(client):
+    """This function checks that the long table still holds the rows of the answer only."""
+    serve_table(MIXED)
+    assert len(client.data("MADEUP", EVERYTHING, bulk=True)) == len(MIXED)
+
+
+@responses.activate
+def test_bulk_wide_rule_for_the_periods(client):
+    """This function checks that with a rule such as ``(-n+2)`` the periods are those of the answer."""
+    serve_table(MIXED)
+    asked = {**EVERYTHING, "Tid": "(-n+2)"}
+    frame = client.data("MADEUP", asked, bulk=True, wide=True)
+    assert frame["period"].tolist() == ["2024K2"]
+    assert frame["000.F"].tolist() == [7]
+    assert frame["101.F"].tolist() == [0]
+    # A period given by its code next to the rule is there all the same.
+    asked["Tid"] = "(-n+2),2024K3"
+    frame = client.data("MADEUP", asked, bulk=True, wide=True)
+    assert frame["period"].tolist() == ["2024K2", "2024K3"]
+
+
+@responses.activate
+def test_bulk_wide_recorded_answer(client):
+    """This function checks the recorded table without two of its rows, as if they were 0."""
+    rows = raw("bulk_nan1.csv").splitlines(keepends=True)
+    kept = [r for r in rows if not r.startswith((b"B1GQK;LAN_C;", b"B1GQK;V_C;"))]
+    assert len(kept) == len(rows) - 2
+    payload = load("data_nan1")
+    dimension = payload["dataset"]["dimension"]
+    units = dimension["PRISENHED"]["category"]["index"]
+    # The two cells, both of the first transaction (B1GQK) and the only year.
+    for unit in ("LAN_C", "V_C"):
+        payload["dataset"]["value"][units[unit]] = 0
+    assert dimension["TRANSAKT"]["category"]["index"]["B1GQK"] == 0
+    add_json("data", payload)
+    add_json("tableinfo", "tableinfo_nan1")
+    add_body("data", b"".join(kept))
+    plain = client.data("NAN1", NAN1, wide=True)
+    bulk = client.data("NAN1", NAN1, bulk=True, wide=True)
+    pd.testing.assert_frame_equal(bulk, plain)
+    assert bulk["B1GQK.LAN_C"].tolist() == [0]
+    assert bulk["B1GQK.L_V"].isna().all()
+
+
+@responses.activate
+def test_bulk_wide_over_the_cell_limit(client, caplog, monkeypatch):
+    """This function checks that a table over the limit is built from the series of the answer, with a warning."""
+    monkeypatch.setattr("dst.client.CELL_LIMIT", 71)  # 18 rows of 4 cells are 72
+    serve_table(MIXED)
+    frame = client.data("MADEUP", EVERYTHING, bulk=True, wide=True)
+    assert frame.columns.tolist() == ["date", "period", "000.E", "000.F", "101.F"]
+    assert frame["period"].tolist() == ["2024K1", "2024K2"]
+    assert frame["000.E"].tolist() == [5, 0]
+    assert frame["000.F"].fillna(-1).tolist() == [-1, 7]
+    assert "3 of the 6 series and 2 of the 3 periods" in caplog.text
+
+
+@responses.activate
+@pytest.mark.parametrize("value", ["..", "0.5", None])
+def test_bulk_wide_uses_the_tables_value(client, value):
+    """This function checks that the cells left out get the value the table names, 0 when it names none."""
+    serve_table(MIXED, left_out=value)
+    frame = client.data("MADEUP", EVERYTHING, bulk=True, wide=True)
+    expected = {"..": -1, "0.5": 0.5, None: 0}[value]
+    assert frame["101.E"].fillna(-1).tolist() == [expected] * 3
+
+
 def test_selection_parsing():
     """This function checks that strings split on top-level commas; lists and ints pass through."""
     assert _selection({"A": "1, 2", "B": ["x", " y "], "C": 2024}) == [
@@ -540,6 +726,13 @@ def test_selection_parsing():
     assert _selection(None) == []
     with pytest.raises(ValueError, match="empty selection"):
         _selection({"A": " "})
+
+
+def test_a_variable_selected_twice():
+    """This function checks that two spellings of one variable are refused, before a request."""
+    for twice in ({"Tid": "2024K1", "TID": "2024K2"}, {"Tid": "1", "Tid ": "2"}):
+        with pytest.raises(ValueError, match="names a variable twice: 'T"):
+            _selection(twice)
 
 
 def test_split_values_keeps_bracketed_commas():
@@ -599,6 +792,190 @@ def test_download_binary(client, tmp_path):
     )
     path = client.download(tmp_path / "f.xlsx", "FOLK1A", FOLK1A, fmt="XLSX")
     assert path.read_bytes() == b"PK\x03\x04binary"
+
+
+@pytest.fixture
+def folder(tmp_path):
+    """This function returns an empty folder (``tmp_path`` holds the stand-in home)."""
+    empty = tmp_path / "downloads"
+    empty.mkdir()
+    return empty
+
+
+# What a cut answer raises: the second with urllib3 before version 2.
+CUT = (requests.RequestException, ValueError)
+
+
+def serve_cut_answer() -> None:
+    """This function serves a data answer whose body stops before its announced end."""
+    responses.add(
+        responses.POST,
+        f"{BASE}/data",
+        body=raw("bulk_nan1.csv")[:500],
+        headers={"Content-Length": "4129"},
+        content_type="text/csv; charset=utf-8",
+    )
+
+
+@responses.activate
+def test_download_that_breaks_off_keeps_the_earlier_file(client, folder):
+    """This function checks that a cut answer raises, and leaves the earlier file and nothing else."""
+    target = folder / "nan1.csv"
+    target.write_bytes(b"earlier")
+    serve_cut_answer()
+    with pytest.raises(CUT):
+        client.download(target, "NAN1", NAN1)
+    assert target.read_bytes() == b"earlier"
+    assert list(folder.iterdir()) == [target]
+
+
+@responses.activate
+def test_download_that_breaks_off_leaves_no_file(client, folder):
+    """This function checks that a cut answer writes no file when there was none."""
+    serve_cut_answer()
+    with pytest.raises(CUT):
+        client.download(folder / "nan1.csv", "NAN1", NAN1)
+    assert list(folder.iterdir()) == []
+
+
+@responses.activate
+def test_download_replaces_the_earlier_file(client, folder):
+    """This function checks that a complete answer takes the place of a longer earlier file."""
+    target = folder / "nan1.csv"
+    target.write_bytes(b"earlier" * 1000)
+    add_body("data", raw("bulk_nan1.csv"))
+    assert client.download(target, "NAN1", NAN1) == target
+    assert target.read_bytes() == raw("bulk_nan1.csv")
+    assert list(folder.iterdir()) == [target]
+
+
+@responses.activate
+def test_download_refuses_a_short_answer(client, folder, monkeypatch):
+    """This function checks that an empty answer, or a cut one that raises nothing, does not replace a file."""
+    target = folder / "nan1.csv"
+    target.write_bytes(b"earlier")
+    add_body("data", b"")
+    with pytest.raises(ValueError, match="0 bytes instead of at least 1;"):
+        client.download(target, "NAN1", NAN1)
+    # urllib3 before version 2 ends a cut body without an error.
+    serve_cut_answer()
+    monkeypatch.setattr(
+        requests.Response, "iter_content", lambda self, chunk_size: iter([b"cut"])
+    )
+    with pytest.raises(ValueError, match="3 bytes instead of at least 4129;"):
+        client.download(target, "NAN1", NAN1)
+    assert target.read_bytes() == b"earlier"
+
+
+def access_rights(path: Path) -> list[str]:
+    """This function lists who may do what with a file on Windows, as ``icacls`` shows it."""
+    icacls = Path(os.environ["SYSTEMROOT"], "System32", "icacls.exe")
+    # Run in the file's folder, so that the output starts with the bare name.
+    shown = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - a fixed system program
+        [icacls, path.name], cwd=path.parent, capture_output=True, check=True
+    )
+    listed = shown.stdout.decode(errors="replace").removeprefix(path.name)
+    return [line.strip() for line in listed.splitlines() if ":(" in line]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows access rights")
+@responses.activate
+def test_download_has_the_rights_of_its_folder(client, folder):
+    """This function checks that whoever may read the folder may read a downloaded file, new or replaced."""
+    icacls = Path(os.environ["SYSTEMROOT"], "System32", "icacls.exe")
+    # pytest's folders are private: let the group Users (S-1-5-32-545) read this one.
+    subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - a fixed system program
+        [icacls, folder, "/grant", "*S-1-5-32-545:(OI)(CI)R"],
+        capture_output=True,
+        check=True,
+    )
+    direct = folder / "direct.csv"
+    direct.write_bytes(b"x")
+    add_body("data", raw("bulk_nan1.csv"))
+    for _ in range(2):
+        path = client.download(folder / "nan1.csv", "NAN1", NAN1)
+        assert access_rights(path) == access_rights(direct)
+    assert len(access_rights(direct)) > 1
+
+
+@responses.activate
+def test_download_where_no_file_may_be_added(client, folder, monkeypatch):
+    """This function checks that a folder that refuses new entries is an error at once, before the request."""
+    target = folder / "nan1.csv"
+    target.write_bytes(b"earlier")
+    tried = []
+
+    def refuse(path: object, *_: object, **__: object) -> None:
+        """This function refuses a new folder, as Windows does without the right to add one."""
+        tried.append(path)
+        if len(tried) > 1:
+            pytest.fail("a second folder was tried")
+        raise PermissionError(errno.EACCES, "Access is denied", str(path))
+
+    monkeypatch.setattr("os.mkdir", refuse)
+    with pytest.raises(PermissionError, match="Access is denied") as info:
+        client.download(target, "NAN1", NAN1)
+    # The error names the user's folder, not the one that was refused in it.
+    assert info.value.filename == str(folder)
+    assert len(tried) == 1
+    assert target.read_bytes() == b"earlier"
+    assert list(folder.iterdir()) == [target]
+    assert len(responses.calls) == 0
+
+
+@responses.activate
+def test_download_through_a_link(client, folder, tmp_path):
+    """This function checks that a link stays a link, and its file gets the new content."""
+    held = tmp_path / "held.csv"
+    held.write_bytes(b"earlier")
+    link = folder / "nan1.csv"
+    try:
+        link.symlink_to(held)
+    except OSError:
+        pytest.skip("this system does not let the user make links")
+    add_body("data", raw("bulk_nan1.csv"))
+    assert client.download(link, "NAN1", NAN1) == link
+    assert link.is_symlink()
+    assert held.read_bytes() == raw("bulk_nan1.csv")
+    assert list(folder.iterdir()) == [link]
+
+
+@responses.activate
+def test_download_to_a_device(client):
+    """This function checks that a device is written to, not replaced by a file."""
+    add_body("data", raw("bulk_nan1.csv"))
+    assert client.download(os.devnull, "NAN1", NAN1) == Path(os.devnull)
+    assert not Path(os.devnull).is_file()
+
+
+@responses.activate
+def test_download_of_a_compressed_answer(client, folder):
+    """This function checks that the length of a compressed body is not compared with the text's."""
+    packed = gzip.compress(b"x" * 10, mtime=0)  # longer than the ten bytes
+    responses.add(
+        responses.POST,
+        f"{BASE}/data",
+        body=packed,
+        headers={"Content-Encoding": "gzip", "Content-Length": str(len(packed))},
+    )
+    path = client.download(folder / "x.txt", "NAN1", NAN1)
+    assert path.read_bytes() == b"x" * 10
+
+
+@responses.activate
+def test_download_checks_the_destination_first(client, tmp_path):
+    """This function checks that a file that cannot be written is an error before the request."""
+    protected = tmp_path / "nan1.csv"
+    protected.write_bytes(b"earlier")
+    protected.chmod(0o444)
+    # A folder is a PermissionError on Windows, an IsADirectoryError elsewhere.
+    refusals = (PermissionError, IsADirectoryError, FileNotFoundError)
+    for target in (tmp_path, protected, tmp_path / "missing" / "nan1.csv"):
+        with pytest.raises(refusals):
+            client.download(target, "NAN1", NAN1)
+    protected.chmod(0o644)
+    assert protected.read_bytes() == b"earlier"
+    assert len(responses.calls) == 0
 
 
 # -- files ---------------------------------------------------------------------------

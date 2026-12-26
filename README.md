@@ -87,10 +87,10 @@ with DSTClient(lang="en") as client:
         {"OMRÅDE": "000,101", "KØN": "1,2", "Tid": "2024K1,2024K2"},
     )
 
-    # The consumer price index, the last 12 months, one column per series.
+    # Men and women in all of Denmark, the last 12 quarters, one column per series.
     client.data(
-        "PRIS111",
-        {"VAREGR": "000000", "ENHED": "*", "Tid": "(-n+12)"},
+        "FOLK1A",
+        {"OMRÅDE": "000", "KØN": "1,2", "Tid": "(-n+12)"},
         wide=True,
     )
 
@@ -103,6 +103,8 @@ with DSTClient(lang="en") as client:
 
     # One-liners to files, and any raw format streamed to disk.
     client.to_csv("folk.csv", "FOLK1A", {"OMRÅDE": "*", "Tid": "*"})
+    # PRIS111 is a consumer price index that ended in December 2025;
+    # tables(search="price index") lists the ones still updated.
     client.to_parquet(
         "cpi.parquet", "PRIS111", {"VAREGR": "*", "ENHED": "100", "Tid": "*"}
     )
@@ -158,12 +160,29 @@ the value); above it the API refuses with `REQUEST-LIMIT`, raised as
 - every variable needs a selection (`"*"` for all values): streamed formats
   cannot eliminate a variable, so `data(..., bulk=True)` names the missing
   ones before sending anything;
-- a combination the API leaves out of a BULK answer means 0;
+- a combination the API leaves out of a BULK answer means 0. The long table has
+  no row for it; `wide=True` fills in the 0, so that `NaN` is a missing value, as
+  without `bulk`. This is Statistics Denmark's rule: nothing in the answer tells
+  a 0 from a combination that cannot occur;
 - sums and percentages are not available.
 
 `data(..., bulk=True)` asks for codes only and takes the labels from one
-`tableinfo` request. `download()` streams any format to a file without
-holding it in memory.
+`tableinfo` request.
+
+With `bulk=True, wide=True` a series or a period that is 0 throughout has no row
+in the answer. It is still in the table, with two exceptions:
+
+- Values chosen by an expression (`"*K1"`, a range, `"(-n+12)"`) are those of the
+  answer, since only the API can read the expression: a period that is 0 in every
+  series is not added, and no warning can say so. Choose the values by code or
+  `"*"` to have them all.
+- A table that would be over 1,000,000 cells, most of them often empty, holds only
+  the series and periods that have a row in the answer. A warning in the log
+  counts the others (the log is silent until you attach a handler, see "Logging"
+  below). A table that grows past the limit therefore loses the columns that are 0
+  throughout.
+
+`download()` streams any format to a file without holding it in memory.
 
 ## Tidy output
 
@@ -203,7 +222,9 @@ the budget; separate processes are not coordinated.
 
 Failed requests (HTTP 429 and 5xx, dropped connections) are retried up to four
 times with a growing pause; a numeric `Retry-After` is waited out in full, up
-to two minutes. An HTML page instead of data (a bot challenge, maintenance or
+to two minutes. The body of a `download()` is not asked for again: if the
+connection drops on the way, the error is raised and an earlier file of that name
+stays as it was. An HTML page instead of data (a bot challenge, maintenance or
 a proxy error) raises `dst.BlockedError` and is never worked around.
 
 To go slower, pass a lower rate; asking for more than one per second raises
@@ -234,9 +255,10 @@ dst info FOLK1A
 dst variables FOLK1A
 dst values FOLK1A OMRÅDE
 
-# Data: one CODE=values argument per variable (quote * and brackets)
+# Data: one CODE=values argument per variable, never two for the same one
+# (quote * and brackets)
 dst data FOLK1A "OMRÅDE=000,101" "KØN=*" "Tid=2024K1,2024K2"
-dst data PRIS111 VAREGR=000000 "ENHED=*" "Tid=(-n+12)" --wide
+dst data FOLK1A OMRÅDE=000 "KØN=1,2" "Tid=(-n+12)" --wide
 dst data FOLK1A "OMRÅDE=*" "KØN=*" "ALDER=*" "CIVILSTAND=*" Tid=2024K1 --bulk --out folk.parquet
 
 # Any raw format, streamed to a file (BULK by default)
@@ -255,7 +277,8 @@ goes to the log. Output piped or redirected on Windows is written as UTF-8.
 
 The library logs to the `dst` logger and stays silent until you attach a
 handler: each request (its JSON body, HTTP status and time) and cache hits at
-`DEBUG`, one summary per fetch, export or download at `INFO`.
+`DEBUG`, one summary per fetch, export or download at `INFO`, and what a wide
+`BULK` table leaves out at `WARNING`.
 
 ```python
 import logging
@@ -304,7 +327,7 @@ uv run --group docs sphinx-build -W -b html docs docs/_build/html  # docs site
 The tests never touch the network: they stub HTTP with
 [`responses`](https://github.com/getsentry/responses) and serve small, trimmed
 real answers recorded from the API (`tests/fixtures`, see its `NOTICE.md`).
-One live smoke test (two requests) runs only on demand: `uv run pytest -m live`.
+Two live tests (six requests) run only on demand: `uv run pytest -m live`.
 
 In a clone, `uv sync` uses Python 3.12, set in `.python-version`.
 
