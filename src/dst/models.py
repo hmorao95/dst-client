@@ -206,7 +206,8 @@ class TableInfo:
         text: Its title.
         description: Its longer description ("... by region, sex and time").
         unit: Its unit.
-        suppressed_data_value: What a suppressed cell shows (``"0"``).
+        suppressed_data_value: The value of the cells that a streamed answer
+            (``BULK``) leaves out (``"0"``).
         updated: When it was last updated.
         active: Whether it is still updated.
         documentation_url: The statistic's documentation page, if any.

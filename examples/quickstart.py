@@ -16,8 +16,8 @@ def main() -> None:
         print(frame)
         print(
             client.data(
-                "PRIS111",
-                {"VAREGR": "000000", "ENHED": "100", "Tid": "(-n+6)"},
+                "FOLK1A",
+                {"OMRÅDE": "000", "KØN": "1,2", "Tid": "(-n+6)"},
                 wide=True,
             )
         )

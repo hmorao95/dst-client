@@ -18,6 +18,7 @@ from dst.cli import (
     main,  # For running commands
 )
 from tests.conftest import (
+    BASE,  # For the mocked base URL
     add_body,  # For registering non-JSON answers
     add_json,  # For registering JSON answers
     raw,  # For recorded answer bytes
@@ -139,6 +140,54 @@ def test_data():
 
 
 @responses.activate
+def test_data_bulk_wide_file_holds_the_zeros(tmp_path):
+    """This function checks that a combination the BULK answer lacks is 0 in the file, and ``..`` empty."""
+    add_json("tableinfo", "tableinfo_nan1")
+    add_body(
+        "data",
+        b"TRANSAKT;PRISENHED;TID;INDHOLD\r\nB1GQK;V_M;1966;5\r\nB1GQK;V_C;1966;..\r\n",
+    )
+    out = tmp_path / "wide.csv"
+    selection = ["TRANSAKT=B1GQK", "PRISENHED=V_M,V_C,LAN_M", "Tid=1966"]
+    main(["data", "NAN1", *selection, "--bulk", "--wide", "--out", str(out)])
+    assert out.read_text("utf-8").splitlines() == [
+        "date,period,B1GQK.LAN_M,B1GQK.V_C,B1GQK.V_M",
+        "1966-01-01,1966,0.0,,5.0",
+    ]
+
+
+@responses.activate
+@pytest.mark.parametrize(
+    "command",
+    [
+        ["data", "FOLK1A", "OMRÅDE=000,101", "KØN=1,2", "Tid=2024K1"],
+        ["variables", "FOLK1A"],
+    ],
+)
+def test_printed_table_has_no_blank_lines(command, capsys):
+    """This function checks that a table prints with plain line ends and no empty line, on every system."""
+    add_json("data", "data_folk1a")
+    add_json("tableinfo", "tableinfo_folk1a")
+    main(command)
+    out = capsys.readouterr().out
+    assert "\r" not in out
+    assert "\n\n" not in out
+    assert out.count("\n") == {"data": 5, "variables": 6}[command[0]]
+
+
+@responses.activate
+@pytest.mark.parametrize("command", [["data"], ["download", "f.csv"]])
+@pytest.mark.parametrize("again", ["OMRÅDE=101", "område=101", "OMRÅDE = 101"])
+def test_a_variable_given_twice(command, again, capsys):
+    """This function checks that a second ``CODE=values`` for a variable is an error that says what to write."""
+    with pytest.raises(SystemExit) as info:
+        main([*command, "FOLK1A", "OMRÅDE=000", "Tid=2024K1", again])
+    assert info.value.code == 1
+    assert "OMRÅDE=000,101" in capsys.readouterr().err
+    assert len(responses.calls) == 0
+
+
+@responses.activate
 def test_data_flags_and_out(tmp_path, monkeypatch):
     """This function checks bare flags before the table, and that ``--out`` writes a file under outputs/."""
     monkeypatch.chdir(tmp_path)
@@ -196,6 +245,25 @@ def test_download(tmp_path):
     )
     assert status == f"Wrote 417 bytes to {target}"
     assert sent()["format"] == "CSV"
+
+
+@responses.activate
+def test_download_that_breaks_off(tmp_path, capsys):
+    """This function checks that a cut answer exits 1 and leaves the earlier file as it was."""
+    target = tmp_path / "raw.csv"
+    target.write_bytes(b"earlier")
+    responses.add(
+        responses.POST,
+        f"{BASE}/data",
+        body=raw("csv_folk1a.csv")[:100],
+        headers={"Content-Length": "417"},
+        content_type="text/csv; charset=utf-8",
+    )
+    with pytest.raises(SystemExit) as info:
+        main(["download", str(target), "FOLK1A", "Tid=2024K1", "--fmt", "csv"])
+    assert info.value.code == 1
+    assert "Error: " in capsys.readouterr().err
+    assert target.read_bytes() == b"earlier"
 
 
 @responses.activate
